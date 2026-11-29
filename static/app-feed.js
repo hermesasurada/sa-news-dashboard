@@ -111,18 +111,22 @@ function showNewArticlesBanner(newCount) {
 function dismissBanner() {
   document.getElementById('new-articles-banner').style.display = 'none';
   lastKnownTotal = 0;
-  search(0);
+  // 미읽음 화면은 search()가 기준을 다시 잡지 않으므로 직접 다시 잡는다 — 안 하면 알림이 한 번 뒤 영영 멈춘다.
+  search(0).then(seedKnownTotal);
+}
+
+// 기본 화면(미읽음만)에서도 새 기사 알림이 뜨도록 기준 total을 잡는다(이미 잡혀 있으면 그대로).
+function seedKnownTotal() {
+  if (lastKnownTotal !== 0) return;
+  fetchJSON('/api/articles/state').then(({ total }) => {
+    if (lastKnownTotal === 0 && typeof total === 'number' && total > 0) {
+      lastKnownTotal = total;
+    }
+  }).catch(() => {});
 }
 
 function startNotificationPolling() {
-  // 기본 화면(미읽음만)에서도 새 기사 알림이 뜨도록 부팅 시 1회 기준 total을 시드한다.
-  if (lastKnownTotal === 0) {
-    fetchJSON('/api/articles/state').then(({ total }) => {
-      if (lastKnownTotal === 0 && typeof total === 'number' && total > 0) {
-        lastKnownTotal = total;
-      }
-    }).catch(() => {});
-  }
+  seedKnownTotal();
   setInterval(async () => {
     if (lastKnownTotal === 0) return;
     try {
