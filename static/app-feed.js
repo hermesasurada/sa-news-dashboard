@@ -115,6 +115,14 @@ function dismissBanner() {
 }
 
 function startNotificationPolling() {
+  // 기본 화면(미읽음만)에서도 새 기사 알림이 뜨도록 부팅 시 1회 기준 total을 시드한다.
+  if (lastKnownTotal === 0) {
+    fetchJSON('/api/articles/state').then(({ total }) => {
+      if (lastKnownTotal === 0 && typeof total === 'number' && total > 0) {
+        lastKnownTotal = total;
+      }
+    }).catch(() => {});
+  }
   setInterval(async () => {
     if (lastKnownTotal === 0) return;
     try {
@@ -170,29 +178,50 @@ function renderCurrentListMeta() {
 /* ── 카드 1건이 빠진 자리를 다음 기사로 자동 보충 ──
    삭제·복원·(미읽음 필터에서의)읽음처리로 카드가 사라져도 페이지가 비지 않도록,
    전체 재렌더 없이 서버에서 다음 순번 1건만 가져와 뒤에 덧붙인다. */
+let _refillInFlight = false;
+let _refillQueued = false;
+
 async function refillGrid() {
+  if (_refillInFlight) { _refillQueued = true; return; }
   const cardsEl = document.getElementById('cards');
   const shown = cardsEl.querySelectorAll('.card').length;
-  if (shown >= pageSize()) return;   // 이미 가득 참
+  if (shown >= pageSize()) {
+    renderPagination(currentListTotal, currentOffset);
+    return;   // 이미 가득 참
+  }
+  const seq = _feed.seq;
   const params = getParams(currentOffset + shown);
   params.set('limit', 1);
   params.set('include_total', 'false');
   params.set('include_queue', 'false');
+  _refillInFlight = true;
   try {
     const data = await fetchJSON('/api/articles?' + params.toString());
+    if (seq !== _feed.seq) return;   // 보충 도중 검색·뷰 전환이 일어나면 폐기
     renderPagination(currentListTotal, currentOffset);
     if (!data.items.length) return;   // 마지막 페이지 — 보충할 기사 없음
-    cardsEl.insertAdjacentHTML('beforeend', renderCard(data.items[0]));
+    const item = data.items[0];
+    if (cardsEl.querySelector(`.card[data-id="${Number(item.id) || 0}"]`)) return;
+    cardsEl.insertAdjacentHTML('beforeend', renderCard(item));
     attachSwipeHandlers();
     attachTickerQuoteHandlers();
   } catch (e) {
     console.error('카드 보충 실패', e);
+  } finally {
+    _refillInFlight = false;
+    if (_refillQueued && seq === _feed.seq) {
+      _refillQueued = false;
+      refillGrid();
+    } else {
+      _refillQueued = false;
+    }
   }
 }
 
 async function search(offset = 0, refreshMeta = true) {
   currentOffset = offset;
-  _feed.seq++; _feed.loading = false; _feed.done = false;   // 이어 받기 상태 초기화(늦게 온 응답은 버린다)
+  const seq = ++_feed.seq;
+  _feed.loading = false; _feed.done = false;   // 이어 받기 상태 초기화(늦게 온 응답은 버린다)
   const params = getParams(offset);
 
   // #9: URL 동기화
@@ -207,6 +236,7 @@ async function search(offset = 0, refreshMeta = true) {
 
   try {
     const data = await fetchJSON('/api/articles?' + params.toString());
+    if (seq !== _feed.seq) return;   // 뒤늦게 도착한 이전 검색 응답은 무시
     if (typeof data.total === 'number') currentListTotal = data.total;
     if (data.queue) currentQueue = data.queue;
 
@@ -237,6 +267,7 @@ async function search(offset = 0, refreshMeta = true) {
       document.getElementById('new-articles-banner').style.display = 'none';
     }
   } catch(e) {
+    if (seq !== _feed.seq) return;
     cardsEl.innerHTML = '<div class="empty-state">데이터를 불러오지 못했습니다.</div>';
     console.error(e);
   }

@@ -32,8 +32,11 @@ app.mount("/reader-fonts", StaticFiles(directory=READER_FONT_DIR), name="reader-
 async def cache_versioned_static_assets(request, call_next):
     response = await call_next(request)
     if request.url.path.startswith("/static/"):
-        # root()가 파일 mtime을 쿼리 버전으로 붙이므로 변경 시 URL 자체가 바뀐다.
-        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        if response.status_code == 200 and "v" in request.query_params:
+            # root()가 파일 mtime을 쿼리 버전으로 붙이므로 변경 시 URL 자체가 바뀐다.
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
     elif request.url.path.startswith("/reader-fonts/"):
         response.headers["Cache-Control"] = "public, max-age=86400"
     elif request.url.path == "/api/filters":

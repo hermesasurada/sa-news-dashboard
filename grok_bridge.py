@@ -92,10 +92,11 @@ def send_requests(fold: dict, fail_bad: bool = True) -> int:
         nid = news_id(r["article_url"])
         (items.append({"news_id": nid, "url": r["article_url"]}) if nid else bad.append(r["id"]))
     now = _now()
+    now_kst = db._now_kst()
     with db.get_conn() as conn:
         for aid in (bad if fail_bad else []):
             conn.execute("UPDATE articles SET pub_status = 'failed', fail_reason = ?, last_modified = ? "
-                         "WHERE id = ? AND pub_status = 'pending'", ("SA 기사 링크 없음(Grok 요청 불가)", now, aid))
+                         "WHERE id = ? AND pub_status = 'pending'", ("SA 기사 링크 없음(Grok 요청 불가)", now_kst, aid))
     if not items:
         return 0
     stamp = datetime.now(KST).strftime("%Y%m%d_%H%M%S")
@@ -329,14 +330,14 @@ def _fail(article_id: int, reason: str, now: str) -> None:
     with db.get_conn() as conn:
         conn.execute("UPDATE articles SET pub_status = 'failed', fail_reason = ?, last_modified = ?, "
                      "grok_status = COALESCE(grok_status, 'timeout') WHERE id = ? AND pub_status = 'pending'",
-                     (reason[:200], now, article_id))
+                     (reason[:200], db._now_kst(), article_id))
 
 
 def backfill_result_json(fold: dict) -> int:
     """이미 처리했지만 원본 JSON을 아직 안 남긴 기사의 결과 파일을 내려받아 저장한다(드라이브에서 지워지기 전에)."""
     with db.get_conn() as conn:
         rows = conn.execute("SELECT id, article_url FROM articles WHERE grok_status IS NOT NULL "
-                            "AND grok_status <> 'requested' AND grok_result_json IS NULL").fetchall()
+                            "AND grok_status NOT IN ('requested', 'timeout') AND grok_result_json IS NULL").fetchall()
     if not rows:
         return 0
     files = _result_files(fold)

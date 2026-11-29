@@ -75,6 +75,7 @@ def get_conn():
     )
     conn.row_factory = sqlite3.Row
     conn.execute(f"PRAGMA busy_timeout={settings.DB_BUSY_TIMEOUT_MS}")
+    conn.execute("PRAGMA synchronous=NORMAL")
     return conn
 
 
@@ -327,16 +328,17 @@ def purge_old_deleted(days: int = 30) -> int:
         cur = conn.execute(
             """
             UPDATE articles
-               SET original_title  = '',
-                   company_name    = '',
-                   headline        = '',
-                   summary_details = '[]',
-                   source_text     = NULL,
-                   source_method   = NULL,
-                   source_chars    = NULL,
-                   source_locked   = 0,
-                   fail_reason     = NULL,
-                   pub_status      = 'purged'
+               SET original_title   = '',
+                   company_name     = '',
+                   headline         = '',
+                   summary_details  = '[]',
+                   source_text      = NULL,
+                   source_method    = NULL,
+                   source_chars     = NULL,
+                   source_locked    = 0,
+                   grok_result_json = NULL,
+                   fail_reason      = NULL,
+                   pub_status       = 'purged'
              WHERE pub_status = 'deleted'
                AND last_modified IS NOT NULL
                AND substr(last_modified, 1, 10) < ?

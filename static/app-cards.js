@@ -51,8 +51,9 @@ function extractTickers(a) {
   const rawTicker = (a.ticker || '').trim();
   if (rawTicker && rawTicker.toUpperCase() !== 'NONE') {
     const tks = rawTicker.split(/[,·\s]+/).map(t => t.trim()).filter(t => /^[A-Z0-9.^-]{1,12}$/.test(t));
-    const names = (a.company_name || '').split(/·/).map(n => n.trim()).filter(Boolean);
-    tks.forEach((t, i) => { const c = canonTicker(t); if (c && !map.has(c)) map.set(c, names[i] || names[0] || ''); });
+    const names = (a.company_name || '').split(/·/).map(n => n.trim());
+    const fallbackName = names.find(Boolean) || '';
+    tks.forEach((t, i) => { const c = canonTicker(t); if (c && !map.has(c)) map.set(c, names[i] || fallbackName); });
   }
   // 복수 상장 칩 추가. 중복 판정은 '실제 조회 티커' 기준 —
   // 예: 한 기사에 SKHY와 HXSCL이 함께 태깅되면 HXSCL이 이미 000660.KS로
@@ -111,7 +112,8 @@ function renderCard(a) {
   // 같은 회사의 여러 상장이 한 기사에 함께 붙으면(RHHBY·RHHBF·RO.SW → 모두 RO.SW) 칩은 시세 종목 기준 한 번만
   const shownQuotes = new Set();
   const tickerBadges = tickers.map((t, i) => {
-    const color = i === 0 ? (a.ticker_color || 'blue') : 'gray';
+    const rawColor = a.ticker_color || 'blue';
+    const color = i === 0 ? (Object.prototype.hasOwnProperty.call(ACCENT, rawColor) ? rawColor : 'blue') : 'gray';
     const fl = FOREIGN_LISTINGS[t.ticker];
     let label, companyName, quoteTicker;
     if (fl && fl.byName)   { label = fl.name; companyName = fl.name; quoteTicker = fl.home; }

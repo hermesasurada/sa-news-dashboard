@@ -400,14 +400,18 @@ def extract_json(text: str) -> dict | None:
         text = m.group(1).strip()
     # 직접 파싱 시도
     try:
-        return json.loads(text)
+        parsed = json.loads(text)
+        if isinstance(parsed, dict):
+            return parsed
     except json.JSONDecodeError:
         pass
     # { ... } 블럭 추출
     m2 = re.search(r"\{[\s\S]*\}", text)
     if m2:
         try:
-            return json.loads(m2.group())
+            parsed = json.loads(m2.group())
+            if isinstance(parsed, dict):
+                return parsed
         except json.JSONDecodeError:
             pass
     return None

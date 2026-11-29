@@ -99,6 +99,7 @@ def record_auth_result(ok: bool, *, probed: bool = False) -> None:
         if recovered:
             print(
                 "     ✅ SA 로그인 세션 복구 — 인증 경로로 되돌립니다.",
+                file=sys.stderr,
                 flush=True,
             )
         return
@@ -114,16 +115,12 @@ def record_auth_result(ok: bool, *, probed: bool = False) -> None:
     _save(state)
 
     if entering:
-        # cron stdout은 텔레그램으로 전달된다. 전환 시점에만 1회 알린다.
+        # sa_publish.py parse의 stdout(기사 본문 IPC)을 오염시키지 않도록 stderr로만 남긴다.
         print(
             f"     ⚠️ SA 로그인 세션 무효 — 인증이 {state['consecutive_failures']}회 연속 "
             f"프리뷰만 반환했습니다. 익명 경로로 자동 전환합니다(본문 축약). "
             f"복구: venv/bin/python scripts/sa_refresh_login.py "
             f"({settings.LOGIN_REPROBE_MINUTES}분마다 자동 재확인)",
-            flush=True,
-        )
-        print(
-            "     ⚠️ SA 로그인 세션 무효 → 익명 폴백 진입",
             file=sys.stderr,
             flush=True,
         )

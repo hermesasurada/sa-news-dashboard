@@ -89,7 +89,10 @@ def main() -> int:
         print("Google Chrome이 설치되어 있는지 확인하세요.", file=sys.stderr)
         return 1
 
-    dest.write_text(json.dumps(cookies, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = dest.with_name(f"{dest.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(cookies, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, dest)
     login = has_login_cookies(cookies)
     print(f"저장 {dest} · 쿠키 {len(cookies)}개 · 로그인 표지 {'있음' if login else '없음'}")
     if not login:

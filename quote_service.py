@@ -153,7 +153,7 @@ def get_price_quote(ticker: str) -> dict[str, Any]:
     # 표시명칭이 티커와 같은 종목(ASML 등)까지 'ASML Holding'으로 바뀌었다.
     # 미등록 티커는 API가 category 없이 name=ticker를 돌려주므로 그때만 폴백한다.
     name = raw.get("name") or ""
-    registered = bool(raw.get("category")) or raw.get("current_price") is not None
+    registered = bool(raw.get("category"))
     if not name or (str(name).upper() == clean and not registered):
         name = _fallback_name(clean) or name or clean
 

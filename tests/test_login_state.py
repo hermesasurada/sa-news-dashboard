@@ -1,5 +1,7 @@
+import tempfile
 import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import sa_login_state
@@ -10,7 +12,8 @@ class LoginStateTests(unittest.TestCase):
     """세션 무효 자동 감지 → 익명 폴백 → 재로그인 시 자동 복귀."""
 
     def setUp(self):
-        self.tmp = settings.BASE_DIR / f".sa_login_state.test.{id(self)}.json"
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name) / ".sa_login_state.test.json"
         self._patch = patch.object(settings, "LOGIN_STATE_PATH", self.tmp)
         self._patch.start()
         # 로그인 모드 동작 검증 — 2026-10-11부터 기본은 로그인 끔이라 명시적으로 켠다
@@ -20,7 +23,7 @@ class LoginStateTests(unittest.TestCase):
     def tearDown(self):
         self._login.stop()
         self._patch.stop()
-        self.tmp.unlink(missing_ok=True)
+        self._td.cleanup()
 
     def test_starts_healthy(self):
         self.assertFalse(sa_login_state.is_degraded())

@@ -109,9 +109,10 @@ def get_unread_sa_emails():
 
         id_str = parts[1].strip()
         flags = parts[2].strip()
-        subject = parts[3].strip() if len(parts) > 3 else ''
-        from_field = parts[4].strip()
-        date_field = parts[5].strip() if len(parts) > 5 else ''
+        # 제목에 '|'가 포함되면 왼쪽 고정 인덱스가 밀리므로, 뒤 고정 열(FROM·DATE)부터 역산한다.
+        date_field = parts[-2].strip()
+        from_field = parts[-3].strip()
+        subject = '|'.join(parts[3:-3]).strip()
 
         # '*' in flags column = unread (himalaya unread marker)
         # SA emails have "SA Breaking News" in FROM field

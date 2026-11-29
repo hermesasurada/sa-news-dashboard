@@ -89,6 +89,7 @@ _FTS_REBUILD_SQL = """
 DROP TRIGGER IF EXISTS articles_ai;
 DROP TRIGGER IF EXISTS articles_ad;
 DROP TRIGGER IF EXISTS articles_au;
+DROP TRIGGER IF EXISTS articles_au_purge;
 DROP TABLE  IF EXISTS articles_fts;
 
 CREATE VIRTUAL TABLE articles_fts USING fts5(
@@ -110,13 +111,21 @@ END;
 
 CREATE TRIGGER articles_au AFTER UPDATE OF
     ticker, company_name, headline, summary_details, original_title
-ON articles BEGIN
+ON articles WHEN new.pub_status != 'purged' BEGIN
     INSERT INTO articles_fts(articles_fts, rowid, ticker, company_name, headline, summary_details, original_title)
     VALUES ('delete', old.id, old.ticker, COALESCE(old.company_name,''), COALESCE(old.headline,''),
             COALESCE(old.summary_details,''), COALESCE(old.original_title,''));
     INSERT INTO articles_fts(rowid, ticker, company_name, headline, summary_details, original_title)
     VALUES (new.id, new.ticker, COALESCE(new.company_name,''), COALESCE(new.headline,''),
             COALESCE(new.summary_details,''), COALESCE(new.original_title,''));
+END;
+
+CREATE TRIGGER articles_au_purge AFTER UPDATE OF
+    ticker, company_name, headline, summary_details, original_title, pub_status
+ON articles WHEN new.pub_status = 'purged' AND old.pub_status != 'purged' BEGIN
+    INSERT INTO articles_fts(articles_fts, rowid, ticker, company_name, headline, summary_details, original_title)
+    VALUES ('delete', old.id, old.ticker, COALESCE(old.company_name,''), COALESCE(old.headline,''),
+            COALESCE(old.summary_details,''), COALESCE(old.original_title,''));
 END;
 
 INSERT INTO articles_fts(rowid, ticker, company_name, headline, summary_details, original_title)
@@ -128,15 +137,23 @@ FROM articles WHERE pub_status != 'purged';
 
 _FTS_UPDATE_TRIGGER_SQL = """
 DROP TRIGGER IF EXISTS articles_au;
+DROP TRIGGER IF EXISTS articles_au_purge;
 CREATE TRIGGER articles_au AFTER UPDATE OF
     ticker, company_name, headline, summary_details, original_title
-ON articles BEGIN
+ON articles WHEN new.pub_status != 'purged' BEGIN
     INSERT INTO articles_fts(articles_fts, rowid, ticker, company_name, headline, summary_details, original_title)
     VALUES ('delete', old.id, old.ticker, COALESCE(old.company_name,''), COALESCE(old.headline,''),
             COALESCE(old.summary_details,''), COALESCE(old.original_title,''));
     INSERT INTO articles_fts(rowid, ticker, company_name, headline, summary_details, original_title)
     VALUES (new.id, new.ticker, COALESCE(new.company_name,''), COALESCE(new.headline,''),
             COALESCE(new.summary_details,''), COALESCE(new.original_title,''));
+END;
+CREATE TRIGGER articles_au_purge AFTER UPDATE OF
+    ticker, company_name, headline, summary_details, original_title, pub_status
+ON articles WHEN new.pub_status = 'purged' AND old.pub_status != 'purged' BEGIN
+    INSERT INTO articles_fts(articles_fts, rowid, ticker, company_name, headline, summary_details, original_title)
+    VALUES ('delete', old.id, old.ticker, COALESCE(old.company_name,''), COALESCE(old.headline,''),
+            COALESCE(old.summary_details,''), COALESCE(old.original_title,''));
 END;
 """
 
@@ -157,6 +174,7 @@ def _drop_legacy_article_columns(conn: sqlite3.Connection) -> None:
         DROP TRIGGER IF EXISTS articles_ai;
         DROP TRIGGER IF EXISTS articles_ad;
         DROP TRIGGER IF EXISTS articles_au;
+        DROP TRIGGER IF EXISTS articles_au_purge;
         DROP TABLE IF EXISTS articles_fts;
         """
     )
@@ -236,6 +254,14 @@ def apply(conn: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS idx_status_unread_last_mod ON articles(
             pub_status, is_read, last_modified DESC, CAST(email_id AS INTEGER) DESC
         );
+        CREATE INDEX IF NOT EXISTS idx_unread_published ON articles(id)
+            WHERE pub_status = 'published' AND is_read = 0;
+        CREATE INDEX IF NOT EXISTS idx_grok_active ON articles(grok_status, grok_requested_at)
+            WHERE grok_status IN ('requested', 'waiting');
+        CREATE INDEX IF NOT EXISTS idx_grok_update_due ON articles(id)
+            WHERE source_method IN ('grok', 'grok_partial')
+              AND COALESCE(parse_method, '') NOT IN ('grok', 'grok_partial')
+              AND pub_status IN ('pending', 'published', 'failed');
         """
     )
     _drop_legacy_article_columns(conn)

@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 # extract_sa_urls는 동일 디렉토리, db 모듈은 repo 루트(scripts의 상위)
@@ -59,11 +60,15 @@ def run_extract():
             last_err = "timeout(180s)"
             print(f'SA collect: extract 타임아웃 (attempt {attempt})', file=sys.stderr)
             _forensic_log(attempt, "TIMEOUT(180s)", "", "")
+            if attempt == 1:
+                time.sleep(3)
             continue
         except Exception as exc:
             last_err = str(exc)[-300:]
             print(f'SA collect: extract 실패 (attempt {attempt}) {last_err}', file=sys.stderr)
             _forensic_log(attempt, f"exc={type(exc).__name__}", str(exc), "")
+            if attempt == 1:
+                time.sleep(3)
     print(f'SA collect: extract 최종 실패 — {last_err}', file=sys.stderr)
     return None
 
