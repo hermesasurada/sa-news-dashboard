@@ -564,6 +564,14 @@ body:has(#grok-wait:not([hidden])) .header .search-bar { margin-bottom: 4px; }
   color: #8b98a8;
   letter-spacing: 0.01em;
 }
+/* 미등록 종목 → 포트폴리오에 추가(2026-11-30) */
+.tqp-add { margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(148,163,184,.22); display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.tqp-add[hidden], .tqp-add-btn[hidden] { display: none; }
+.tqp-add-btn { pointer-events: auto; padding: 3px 9px; border: 1px solid rgba(148,163,184,.45); border-radius: 6px; background: rgba(148,163,184,.12); color: #e2e8f0; font: inherit; font-size: 12px; font-weight: 600; line-height: 1.4; cursor: pointer; }
+.tqp-add-btn:hover { background: rgba(148,163,184,.24); }
+.tqp-add-btn:disabled { opacity: .55; cursor: default; }
+.tqp-add-msg { max-width: 230px; font-size: 11px; line-height: 1.4; color: #94a3b8; }
+.tqp-add-msg:empty { display: none; }
 
 /* ── Card Meta ── */
 .card-source {

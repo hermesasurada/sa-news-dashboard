@@ -196,6 +196,56 @@ function renderTickerPopoverContent(el, companyFallback, quoteTicker, packed) {
   meta.textContent = '';
 }
 
+/* 미등록 종목 → '포트폴리오에 추가'(2026-11-30 사용자 지시, wm·sa·td·xw·filings·증류 같은 꼴).
+   시세 응답의 registered가 false일 때만 단추를 띄우고, 확인 창 뒤 이 서비스 서버가 포트폴리오 관리종목 등록을
+   대신 보낸다(포트폴리오는 다른 출처 POST를 막는다). 등록 직후엔 시세가 비어 있고 수집이 끝나면 채워진다. */
+function renderQuoteAdd(el, d, label) {
+  let box = el.querySelector('.tqp-add');
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'tqp-add';
+    box.innerHTML = '<button type="button" class="tqp-add-btn">＋ 포트폴리오에 추가</button><span class="tqp-add-msg"></span>';
+    box.querySelector('.tqp-add-btn').addEventListener('click', () => addQuoteToPortfolio(box));
+    el.appendChild(box);
+  }
+  const ticker = d && d.registered === false && d.ticker ? String(d.ticker).toUpperCase() : '';
+  box.hidden = !ticker;
+  box.dataset.ticker = ticker;
+  box.dataset.label = label || '';
+  const btn = box.querySelector('.tqp-add-btn');
+  btn.hidden = false;
+  btn.disabled = false;
+  box.querySelector('.tqp-add-msg').textContent = '';
+}
+async function addQuoteToPortfolio(box) {
+  const ticker = box.dataset.ticker, label = box.dataset.label;
+  if (!ticker) return;
+  const who = label && label.toUpperCase() !== ticker ? `${label}(${ticker})` : ticker;
+  if (!window.confirm(`${who}을(를) 포트폴리오 관리종목에 추가할까요?`)) return;
+  const btn = box.querySelector('.tqp-add-btn'), msg = box.querySelector('.tqp-add-msg');
+  btn.disabled = true;
+  msg.textContent = '추가 중…';
+  try {
+    const res = await fetch('/api/price-quote/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticker }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (box.dataset.ticker !== ticker) return;   // 그사이 다른 칩을 열었다
+    if (res.ok && j.ok) {
+      btn.hidden = true;
+      msg.textContent = j.message || '추가했습니다.';
+      quoteCache.clear();   // 다시 열면 새 등록 상태로 묻는다
+    } else {
+      btn.disabled = false;
+      msg.textContent = j.error || (typeof j.detail === 'string' ? j.detail : '') || '추가하지 못했습니다.';
+    }
+  } catch (e) {
+    btn.disabled = false;
+    msg.textContent = '서버 연결 실패';
+  }
+}
 async function showTickerQuote(badge) {
   const quoteTicker = (badge.dataset.quoteTicker || badge.dataset.ticker || '').toUpperCase();
   const company = badge.dataset.company || '';
@@ -211,10 +261,13 @@ async function showTickerQuote(badge) {
   el.querySelector('.tqp-ext').hidden = true;
   renderQuoteStats(el, null);
   el.querySelector('.tqp-meta').textContent = 'portfolio v2';
+  renderQuoteAdd(el, null, '');
   positionTickerPopover(el, badge);
   const packed = await fetchPortfolioQuote(quoteTicker);
   if (el.dataset.activeTicker !== quoteTicker) return; // superseded
   renderTickerPopoverContent(el, company, quoteTicker, packed);
+  const quoted = (!packed.error && packed.data) || null;
+  renderQuoteAdd(el, quoted, (quoted && quoted.name) || company || quoteTicker);
   positionTickerPopover(el, badge);
 }
 

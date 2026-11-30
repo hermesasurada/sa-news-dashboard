@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse
 from pathlib import Path
 import db
 import summary_config
-from quote_service import InvalidTickerError, get_price_quote
+from quote_service import InvalidTickerError, add_to_portfolio, get_price_quote
 
 BASE_DIR = Path(__file__).parent
 READER_FONT_DIR = Path.home() / "projects" / "hermes-reader-fonts"
@@ -129,6 +129,15 @@ def price_quote(ticker: str = Query(..., min_length=1, max_length=32, descriptio
     """Same-origin proxy for the portfolio service's normalized quote."""
     try:
         return get_price_quote(ticker)
+    except InvalidTickerError:
+        raise HTTPException(status_code=400, detail="invalid ticker")
+
+
+@app.post("/api/price-quote/add")
+def price_quote_add(payload: dict = Body(...)):
+    """종목 전광판의 '포트폴리오에 추가'(2026-11-30) — 포트폴리오 관리종목 등록을 서버끼리 대신 보낸다."""
+    try:
+        return add_to_portfolio(str((payload or {}).get("ticker") or ""))
     except InvalidTickerError:
         raise HTTPException(status_code=400, detail="invalid ticker")
 

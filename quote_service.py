@@ -115,7 +115,7 @@ def get_price_quote(ticker: str) -> dict[str, Any]:
     raw = _fetch_raw(clean)
     current = raw.get("current_price") if raw else None
     if not raw or not raw.get("ticker") or current is None:
-        return _empty_quote(clean)
+        return {**_empty_quote(clean), "registered": _registered(raw)}
 
     previous = raw.get("previous_price")
     change = raw.get("change")
@@ -172,4 +172,35 @@ def get_price_quote(ticker: str) -> dict[str, Any]:
         "market_status": market.get("status") or "",
         "is_regular": bool(market.get("is_regular")) if market else None,
         "quote_stats": _quote_stats(raw),
+        "registered": _registered(raw),
     }
+
+
+def _registered(raw: dict | None) -> bool | None:
+    """포트폴리오 관리종목 여부(/api/chart의 registered). 응답이 없거나 옛 응답이면 None — 추가 단추를 띄우지 않는다."""
+    value = raw.get("registered") if isinstance(raw, dict) else None
+    return value if isinstance(value, bool) else None
+
+
+def add_to_portfolio(ticker: str) -> dict[str, Any]:
+    """종목 전광판의 '포트폴리오에 추가'(2026-11-30 사용자 지시) — 포트폴리오 관리종목 등록 API를 서버끼리 부른다.
+    브라우저가 8765로 바로 보내면 포트폴리오의 다른 출처 POST 차단에 막히므로 이 서비스가 대신 보낸다(wm·td·xw는 company_chips)."""
+    clean = normalize_ticker(ticker)
+    body = json.dumps({"tickers": [{"ticker": clean}]}).encode("utf-8")
+    request = Request(f"{settings.PORTFOLIO_API_BASE}/api/watchlist", data=body, method="POST",
+                      headers={"User-Agent": "sa-dashboard/1.0", "Content-Type": "application/json"})
+    try:
+        # 등록 때 종목명 조회(야후·KRX)가 붙어 시세 조회보다 오래 걸릴 수 있다.
+        with urlopen(request, timeout=max(settings.PORTFOLIO_API_TIMEOUT_SECONDS, 20)) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:  # HTTPError(400: 종목을 찾지 못함 등)도 여기로
+        detail = ""
+        try:
+            detail = json.loads(exc.read().decode("utf-8")).get("error") or ""  # type: ignore[attr-defined]
+        except Exception:
+            pass
+        return {"ok": False, "ticker": clean, "error": detail or "포트폴리오에 추가하지 못했습니다."}
+    payload = payload if isinstance(payload, dict) else {}
+    added = (payload.get("tickers") or [{}])[0]
+    return {"ok": bool(payload.get("ok")), "ticker": added.get("ticker") or clean,
+            "name": added.get("name") or "", "message": payload.get("message") or "추가했습니다."}
