@@ -82,6 +82,7 @@ class FalsePositiveGuardTests(unittest.TestCase):
     def test_guards(self):
         with patch.object(ft, "portfolio_companies", return_value=[
             ("FMNB.DE", "Leonardo", ("Leonardo",), ()), ("F", "Ford", ("Ford",), ()),
+            ("V", "Visa", ("Visa",), ()),
             ("CVX", "Chevron", ("Chevron",), ()), ("MSTR", "Strategy", ("Strategy",), ()),
             ("8058.T", "Mitsubishi", ("Mitsubishi",), ()), ("ETN", "Eaton", ("Eaton",), ()),
             ("RS", "Reliance", ("Reliance",), ()), ("MRK", "Merck", ("Merck",), ()),
@@ -104,12 +105,17 @@ class FalsePositiveGuardTests(unittest.TestCase):
                 ("IBIT: Sidelined cash unleashed: BlackRock's Rieder explains market melt-up", ["IBIT"]),
                 ("RTX: Jackson Square selects GTF engines for Airbus aircraft", ["RTX"]),
                 ("Planet Labs launches satellite aboard SpaceX", ["PL"]),
-                ("BAE Systems unveils Ukraine artillery partnership", ["BAESF"])):
+                ("BAE Systems unveils Ukraine artillery partnership", ["BAESF"]),
+                ("BA: Visa curbs hit Boeing jet talks alongside H-1B crackdown: report", ["BA"]),
+                ("ADBE: India pushes back after U.S. bars Microsoft, Indian firms from Visa program", ["MSFT", "INFY", "ADBE"]),
+                ("Student visa rules tightened", [])):
                 self.assertEqual(ft.missing_from_title(title, have), [], title)
             self.assertEqual(ft.missing_from_title("Strategy buys more bitcoin", []), [("MSTR", "Strategy")])
             self.assertEqual(ft.missing_from_title("Mitsubishi raises buyback", []), [("8058.T", "Mitsubishi")])
             self.assertEqual(ft.missing_from_title("BlackRock earnings beat", []), [("BLK", "BlackRock")])
             self.assertEqual(ft.missing_from_title("BAE Systems wins order", []), [("BA.L", "BAE Systems")])
+            self.assertEqual([t for t, _ in ft.missing_from_title("Visa raises dividend by 16.4% to $0.78", [])], ["V"])
+            self.assertEqual([t for t, _ in ft.missing_from_title("Visa expands Agentic Ready program to merchants", [])], ["V"])
 
 
 if __name__ == "__main__":

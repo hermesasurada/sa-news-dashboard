@@ -104,6 +104,16 @@ def _curated_patterns(equivalents: dict) -> list:
     ]
 
 
+# 입국 비자 표기(2026-11-30 sa 12766) — 공용 칩 모듈 company_chips.VISA_IMMIGRATION_RE와 같은 낱말 목록
+_VISA_POLICY_AFTER = re.compile(
+    r"s?\s+(?:curbs?|bonds?|restrictions?|bans?|banned|rules?|polic(?:y|ies)|fees?|programs?|applications?|applicants?|"
+    r"holders?|waivers?|requirements?|crackdown|overhaul|limits?|caps?|denials?|processing|sponsorships?|lottery|freezes?|"
+    r"pauses?|suspensions?|backlogs?|issuance|interviews?|overstays?|regime|reforms?|revocations?|revoked|cancell?ations?)\b", re.I)
+_VISA_KIND_BEFORE = re.compile(
+    r"(?:H-?1B|H-?2[AB]|L-?1|O-?1|F-?1|J-?1|E-?2|EB-?5|student|work|travel|tourist|golden|investor|entry|exit|"
+    r"immigrant|non-?immigrant|Schengen|transit)\s+$", re.I)
+
+
 def missing_from_title(title: str, tickers: list[str]) -> list[tuple[str, str]]:
     """제목에 있으나 어떤 심볼로도 들어가지 않은 (티커, 회사명) 목록."""
     have = {t.strip().upper() for t in tickers if t.strip()}
@@ -159,6 +169,8 @@ def missing_from_title(title: str, tickers: list[str]) -> list[tuple[str, str]]:
                 continue
             if symbol == "FDX" and re.match(r"\s+Freight\b", after):
                 continue
+            if symbol == "V" and (_VISA_POLICY_AFTER.match(after) or _VISA_KIND_BEFORE.search(before)):
+                continue                   # 입국 비자 'Visa curbs'·'from Visa program'(H-1B) ≠ Visa Inc.(sa 12766·9013)
             if re.search(r"(?:according to|analysts? at|rated by|unlike|compared (?:with|to)|ahead of|cites|hires from|older|former|aboard)\s*$", before, re.I):
                 continue
             out.append((symbol, name))

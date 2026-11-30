@@ -63,6 +63,7 @@ Seeking Alpha 속보 메일을 수집해 한국어로 요약하고 대시보드(
 ## 티커
 
 - 제목 주체가 빠졌으면 포트폴리오 티커 목록과 별칭으로 보충한다(`foreign_tickers.missing_from_title`). ADR·현지 상장은 하나로 묶는다.
+- 입국 비자 표기는 Visa Inc.(V)가 아니다(2026-11-30 sa 12766·9013): 제목의 `Visa` 뒤에 정책 낱말(curbs·bonds·program·rules·restrictions …)이 오거나 앞에 비자 종류(H-1B·student·work·tourist …)가 오면 보충하지 않는다(`foreign_tickers._VISA_POLICY_AFTER`·`_VISA_KIND_BEFORE`, 공용 칩 `company_chips.VISA_IMMIGRATION_RE`와 같은 목록).
 - 리서치 출처와 비교 대상 언급은 주체 후보가 아니다. 모호한 짧은 별칭은 추론하지 않는다.
 - 심볼·회사명 짝은 함께 다루고, DB·API의 문자열 형식은 그대로 둔다.
 - 티커 소급은 요약·읽음·게시 상태·기사 시각을 보존하고 DB 백업부터 한다. `scripts/backfill_ticker_subjects.py --exclude id,…`로 사람이 뺀 건을 제외한다.
