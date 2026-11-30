@@ -34,11 +34,13 @@
     const number = Number(price);
     const normalizedCurrency = String(currency || '').toUpperCase();
     if (normalizedCurrency === 'KRW') return `₩${Math.round(number).toLocaleString('ko-KR')}`;
-    if (normalizedCurrency === 'USD') return `$${number.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    if (normalizedCurrency === 'EUR') return `€${number.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    // 전광판 가격은 소수 첫째 자리(2026-11-30 사용자 지시), 원·엔은 정수
+    const oneDecimal = number.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    if (normalizedCurrency === 'USD') return `$${oneDecimal}`;
+    if (normalizedCurrency === 'EUR') return `€${oneDecimal}`;
     if (normalizedCurrency === 'JPY') return `¥${Math.round(number).toLocaleString('en-US')}`;
     const suffix = normalizedCurrency ? ` ${normalizedCurrency}` : '';
-    return `${number.toLocaleString(undefined, { maximumFractionDigits: 4 })}${suffix}`;
+    return `${oneDecimal}${suffix}`;
   }
 
   function formatChangePct(value) {

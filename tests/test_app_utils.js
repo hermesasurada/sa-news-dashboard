@@ -12,6 +12,11 @@ assert.equal(
 );
 assert.equal(utils.formatTime('2026-07-17 01:56 KST'), '07/17 01:56');
 assert.deepEqual(utils.formatChangePct(1.234), { text: '+1.23%', cls: 'up' });
+// 전광판 가격은 소수 첫째 자리, 원·엔은 정수(2026-11-30 사용자 지시)
+assert.equal(utils.formatPrice(2.65, 'USD'), '$2.7');
+assert.equal(utils.formatPrice(1234.56, 'USD'), '$1,234.6');
+assert.equal(utils.formatPrice(88000, 'KRW'), '₩88,000');
+assert.equal(utils.formatPrice(12.34, 'HKD'), '12.3 HKD');
 assert.equal(utils.formatExtendedMarketState('PRE', '장외'), 'PRE');
 assert.equal(utils.formatExtendedMarketState('POSTPOST', '장외'), 'POST');
 assert.equal(utils.formatExtendedMarketState('', '장외'), '장외');
