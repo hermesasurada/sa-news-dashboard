@@ -1163,6 +1163,6 @@ class HybridGrokTests(GrokDriveCase):
         ):
             sa_summarize_claude.run_batch(10)
         self.assertEqual(calls, [(cut, True), (fresh, False)])          # Grok 갱신은 저장 원문, 새 기사는 Jina
-        with db.get_conn() as conn:                                     # 갱신된 기사는 다시 안읽음
-            self.assertEqual(conn.execute("SELECT is_read FROM articles WHERE id=?", (cut,)).fetchone()[0], 0)
+        with db.get_conn() as conn:                                     # 갱신돼도 읽음 상태는 그대로(2026-12-02)
+            self.assertEqual(conn.execute("SELECT is_read FROM articles WHERE id=?", (cut,)).fetchone()[0], 1)
         self.assertEqual([i["news_id"] for i in self.uploads[0][1]["items"]], ["222"])   # 새 기사도 Grok에 요청
