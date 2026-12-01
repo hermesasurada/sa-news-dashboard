@@ -1,6 +1,6 @@
 /* 보유 종목 티커칩 표시(2026-12-01 사용자 지시 "티커칩 중에서 보유종목은 색상을 다르게") — td·wm·sa·xw 같은 사본.
    각 서비스의 /api/held-tickers(포트폴리오 보유 수량>0 티커 프록시)를 한 번 받아, 화면의 티커칩 중 보유 종목에
-   .held(보라 바탕·테두리·글자, 포트폴리오 선택색)를 붙인다. 카드가 나중에 그려져도(무한 스크롤·새로고침) 따라 붙는다.
+   .held(진한 보라 바탕·테두리·굵은 글자, 포트폴리오 선택색 — 12-01 '조금만 더 강조')를 붙인다. 카드가 나중에 그려져도(무한 스크롤·새로고침) 따라 붙는다.
    보유 목록을 못 받으면 아무것도 바꾸지 않는다(부가 기능). 이 파일을 고치면 네 곳을 같이 고친다(테스트가 대조). */
 (function () {
   'use strict';
@@ -31,10 +31,10 @@
     var st = document.createElement('style');
     st.id = 'held-chip-style';
     st.textContent =
-      ':root { --held-bg: #efe8ff; --held-border: #b9a2f2; --held-fg: #6227c9; }' +
-      ':root[data-theme="dark"] { --held-bg: #2c2347; --held-border: #6a52a8; --held-fg: #cbb8ff; }' +
+      ':root { --held-bg: #ddccff; --held-border: #8b63e0; --held-fg: #4c1d95; }' +
+      ':root[data-theme="dark"] { --held-bg: #43307a; --held-border: #9a7bea; --held-fg: #ede5ff; }' +
       ':is(.ticker-chip, .ticker-badge).held { background: var(--held-bg) !important; color: var(--held-fg) !important;' +
-      ' border: 1px solid var(--held-border) !important; }';
+      ' border: 1px solid var(--held-border) !important; font-weight: 700 !important; }';
     document.head.appendChild(st);
   }
 
