@@ -111,9 +111,8 @@ function renderCard(a) {
   const tickers = extractTickers(a);
   // 같은 회사의 여러 상장이 한 기사에 함께 붙으면(RHHBY·RHHBF·RO.SW → 모두 RO.SW) 칩은 시세 종목 기준 한 번만
   const shownQuotes = new Set();
-  const tickerBadges = tickers.map((t, i) => {
-    const rawColor = a.ticker_color || 'blue';
-    const color = i === 0 ? (Object.prototype.hasOwnProperty.call(ACCENT, rawColor) ? rawColor : 'blue') : 'gray';
+  // 칩은 논조색 없이 한 색(2026-12-01 사용자 지시 '논조색상 필요없어') — 보유 종목만 held-chips.js가 따로 칠한다
+  const tickerBadges = tickers.map(t => {
     const fl = FOREIGN_LISTINGS[t.ticker];
     let label, companyName, quoteTicker;
     if (fl && fl.byName)   { label = fl.name; companyName = fl.name; quoteTicker = fl.home; }
@@ -134,7 +133,7 @@ function renderCard(a) {
       'role="button"',
       'tabindex="0"',
     ].join(' ');
-    return `<span class="ticker-badge ticker-${color} ticker-live" ${attrs}>${escapeHTML(label)}</span>`;
+    return `<span class="ticker-badge ticker-live" ${attrs}>${escapeHTML(label)}</span>`;
   }).join('');
 
   // 키워드 태그는 표시하지 않음 — 티커 배지만 사용

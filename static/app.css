@@ -438,13 +438,6 @@ body:has(#grok-wait:not([hidden])) .header .search-bar { margin-bottom: 4px; }
   border: none;
   box-shadow: 1px 1px 2px rgba(163,177,198,0.5), -1px -1px 2px rgba(255,255,255,0.7);
 }
-.ticker-blue   { background: #dde6fb; color: #1a3fa0; }
-.ticker-green  { background: #d8f0e4; color: #0b6b43; }
-.ticker-purple { background: #e7e1fb; color: #4c2ba6; }
-.ticker-orange { background: #fbe6d3; color: #9a4a10; }
-.ticker-yellow { background: #f8eecf; color: #8a5a00; }
-.ticker-red    { background: #fbdedb; color: #a01810; }
-.ticker-gray   { background: #e2e5ec; color: #495260; }
 
 /* ── Ticker live quote popover (portfolio v2) ── */
 .ticker-badge.ticker-live {
@@ -968,13 +961,6 @@ body.app-sa :is(.card-summary, .card-details) { font-size: calc(12.75px * var(--
 :root[data-theme="dark"] .restore-btn:hover { color: #6fd797; }
 :root[data-theme="dark"] :is(.btn-trash-view:hover, .read-btn.done:hover) { color: #f07f89; }
 :root[data-theme="dark"] .ticker-badge { box-shadow: none; }
-:root[data-theme="dark"] .ticker-blue   { background: #1d2b45; color: #9dbbf5; }
-:root[data-theme="dark"] .ticker-green  { background: #173323; color: #7fd6a3; }
-:root[data-theme="dark"] .ticker-purple { background: #2a2245; color: #b9a6f2; }
-:root[data-theme="dark"] .ticker-orange { background: #3a2718; color: #f0ad72; }
-:root[data-theme="dark"] .ticker-yellow { background: #3a3018; color: #e6c465; }
-:root[data-theme="dark"] .ticker-red    { background: #3a2024; color: #f29a92; }
-:root[data-theme="dark"] .ticker-gray   { background: #262b33; color: #b3bcc8; }
 :root[data-theme="dark"] #toast { background: #2a303a; color: var(--ui-text); box-shadow: var(--dm-shadow); }
 :root[data-theme="dark"] .toast-action { border-color: rgba(255,255,255,.3); color: var(--ui-text); }
 :root[data-theme="dark"] .modal-box { box-shadow: var(--dm-shadow); }

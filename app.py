@@ -133,6 +133,13 @@ def price_quote(ticker: str = Query(..., min_length=1, max_length=32, descriptio
         raise HTTPException(status_code=400, detail="invalid ticker")
 
 
+@app.get("/api/held-tickers")
+def held_tickers():
+    """포트폴리오 보유 종목 티커 — 티커칩 '보유' 표시(2026-12-01 사용자 지시, static/held-chips.js)."""
+    from quote_service import held_symbols
+    return {"tickers": held_symbols()}
+
+
 @app.post("/api/price-quote/add")
 def price_quote_add(payload: dict = Body(...)):
     """종목 전광판의 '포트폴리오에 추가'(2026-11-30) — 포트폴리오 관리종목 등록을 서버끼리 대신 보낸다."""

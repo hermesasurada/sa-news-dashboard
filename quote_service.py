@@ -204,3 +204,23 @@ def add_to_portfolio(ticker: str) -> dict[str, Any]:
     added = (payload.get("tickers") or [{}])[0]
     return {"ok": bool(payload.get("ok")), "ticker": added.get("ticker") or clean,
             "name": added.get("name") or "", "message": payload.get("message") or "추가했습니다."}
+
+
+_held: dict[str, Any] = {"at": 0.0, "tickers": None}
+
+
+def held_symbols() -> list[str]:
+    """포트폴리오 보유 종목(수량>0) 티커 — 티커칩 '보유' 표시(2026-12-01 사용자 지시). 5분 캐시,
+    못 읽으면 마지막 목록(처음이면 빈 목록)."""
+    import time
+    now = time.monotonic()
+    if _held["tickers"] is not None and now - _held["at"] < 300:
+        return list(_held["tickers"])
+    try:
+        request = Request(f"{settings.PORTFOLIO_API_BASE}/api/held-tickers", headers={"User-Agent": "sa-dashboard/1.0"})
+        with urlopen(request, timeout=settings.PORTFOLIO_API_TIMEOUT_SECONDS) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        _held.update(at=now, tickers=sorted({str(t).strip().upper() for t in (payload.get("tickers") or []) if str(t).strip()}))
+    except Exception:
+        _held["at"] = now - 300 + 30
+    return list(_held["tickers"] or [])
