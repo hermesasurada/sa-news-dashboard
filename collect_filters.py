@@ -130,7 +130,9 @@ def is_etf_distribution(subject: str) -> bool:
 
 _ROUNDUP_BODY_RE = re.compile(
     r"^Notable\s+\w+\s+headlines\s+for\s+the\s+week\b"
-    r"|^Catalyst\s+[Ww]atch\s*:",
+    r"|^Catalyst\s+[Ww]atch\s*:"
+    # 'N stocks to watch on Wednesday: F, SNOW …'·'Stocks to watch after hours: …' — 장 전·장 후 관심 종목 모음(2026-12-03 sa 12992)
+    r"|^(?:\d+|two|three|four|five|six|seven|eight|nine|ten)?\s*stocks\s+to\s+watch\b",
     re.I,
 )
 _ROUNDUP_ANY_RE = re.compile(

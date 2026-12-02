@@ -43,7 +43,7 @@ Seeking Alpha 속보 메일을 수집해 한국어로 요약하고 대시보드(
 | 사유 | 제외하는 것 | 남기는 것 |
 |---|---|---|
 | 우선주배당 | 우선주 시리즈 배당 공시(`.PR.` 티커, Preferred 표지) | 보통주 배당 |
-| 라운드업 | 주간 모음·스코어카드·갭핑 라운드업 | 특정 기업 기사 |
+| 라운드업 | 주간 모음·스코어카드·갭핑 라운드업, 장 전·장 후 관심 종목 모음('4 stocks to watch on Wednesday:'·'Stocks to watch after hours:', 2026-12-03 sa 12992) | 특정 기업 기사, 'catalysts to watch with Meta'처럼 한 회사의 관전 포인트 |
 | 실적프리뷰 | 실적 발표 예정·프리뷰 | 실적 결과, 꼬리 문구 'ahead of earnings' |
 | 펀드공시 | 펀드·전략의 분기 보유 변경·수익률 | 사명이 Strategy인 MSTR |
 | 커버리지개시 | 증권사 커버리지 개시 | 보험·통신망의 coverage |

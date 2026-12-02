@@ -172,6 +172,9 @@ class RoundupFilterTests(unittest.TestCase):
             "ANET: At a glance: stocks gapping up premarket",
             "Big movers after the closing bell: COST, NVCR, PNW",
             "NVDA: Midday Need to Know: SpaceX makes historic debut, Copper rallies & more",
+            "4 stocks to watch on Wednesday:  F, SNOW, SMMT, and PFE",
+            "Stocks to watch on Thursday after hours: INTC, SBUX, RBLX",
+            "Stocks to watch after hours: BE, RBRK, and NNE",
         ]
         for subject in drop:
             self.assertTrue(collect_filters.is_roundup_news(subject), msg=f"should filter: {subject}")
@@ -183,6 +186,8 @@ class RoundupFilterTests(unittest.TestCase):
             "AAPL: Apple WWDC 2026 preview: Siri, AI, and more",
             "TSLA: Tesla adds Orlando and Tampa to robotaxi service network ahead of earnings",
             "ABNB: Airbnb CEO Brian Chesky aims to be 'Amazon for services,' adds hotels, car rentals and more",
+            "META: Three catalysts to watch with Meta that could boost shares",
+            "HIMS: Four stock-moving events to watch as FDA revives AdComs",
         ]
         for subject in keep:
             self.assertFalse(collect_filters.is_roundup_news(subject), msg=f"should keep: {subject}")
