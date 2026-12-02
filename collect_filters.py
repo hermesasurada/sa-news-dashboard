@@ -361,7 +361,18 @@ _QUANT_RATING_RE = re.compile(
     r"|\bQuant\s+(?:ratings?|rankings?|scores?|grades?|metrics|lists?|picks|snapshot|signals?|Holds?"
     r"|Strong\s+Buys?|Buys?|Sells?)\b"
     r"|\b(?:rank|ranks|ranked|ranking)\s+(?:on|by)\s+quant\b"
-    r"|\b(?:longest|persistent)\s+Strong\s+Buy\b|\bstocks\s+(?:flashing|with)\s+Strong\s+Buy\s+ratings\b",
+    r"|\b(?:longest|persistent)\s+Strong\s+(?:Buy|Sell)\b"
+    # 2026-12-03 사용자 지시 'sa 13016 퀀트종목기사 다 날려'(SA Quant upgrades 주간 목록): SA 퀀트 등급·팩터 등급으로
+    # 종목을 고르거나 줄 세운 기사 전부 — 퀀트 상·하향 목록, Strong Buy/Sell 유지 목록, 섹터별 저평가·밸류에이션·
+    # 성장 등급 상위(top-rated·highest-rated) 목록, EPS 수정 순위. 'Burry … prefers undervalued stocks'처럼
+    # 저평가가 목록 이름이 아닌 기사는 남긴다(undervalued는 제목 앞머리·숫자·tops/leads 뒤일 때만).
+    r"|\bSA\s+Quant\b|\bquant\s+(?:upgrades?|downgrades?|movers|leaders|laggards)\b|^(?:[\w&-]+\s+){1,4}quant\s*:"
+    r"|\b(?:sustain|sustains|held|hold|holds|keep|keeps|maintain|maintains|months-long|weeks-long)\s+Strong\s+(?:Buy|Sell)\s+ratings?\b"
+    r"|\bstocks\s+(?:flashing|with)\s+(?:Strong\s+)?(?:Buy|Sell|Hold)\s+ratings?\b|\bstay\s+on\s+(?:Strong\s+)?(?:Buy|Sell|Hold)\s+rating\b"
+    r"|(?:^(?:[A-Z0-9.]{1,10}:\s*)?|\b(?:tops?|leads?|ten|five|three|\d+)\s+)undervalued\s+(?:[\w&-]+\s+){0,3}stocks\b"
+    r"|\bstocks\s+with\s+attractive\s+valuations\b|\bstand\s+out\s+(?:for|on)\s+(?:both\s+)?(?:attractive\s+)?(?:value|valuations?)\b"
+    r"|\b(?:top|highest|lowest)-rated\s+(?:[\w&-]+\s+){0,4}(?:stocks?|names)\b|\bhighest-\s+and\s+lowest-rated\b"
+    r"|\btop\s+growth\s+stocks\b|\bwith\s+strong\s+ratings\b|\bEPS\s+revision\s+rankings\b",
     re.I,
 )
 

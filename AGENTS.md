@@ -54,7 +54,7 @@ Seeking Alpha 속보 메일을 수집해 한국어로 요약하고 대시보드(
 | 등락목록 | 앞머리가 목록 이름인 자동 생성 등락 목록(Midday Pulse, `S&P 500 gainers:`) | 섹터·주간 시황의 'leads gainers' |
 | 월간순위 | 월 이름·한 달 등락이 기준인 섹터별 상위 종목 순위 | 분기 섹터 리뷰, 주간 시황, 월간 지수 기사 |
 | 주가등락 | 회사 고유 재료 없이 등락폭만 전하는 기사 | 재료 낱말이 하나라도 있는 기사(실적·가이던스·등급·자금조달·행사·제품·질문형) |
-| 퀀트등급 | SA 퀀트 등급·순위가 주제(Quant Rating, top Quant list, Strong Buy streak) | quantum·Quanta·Quantinuum, 증권사 Strong Buy 상향 |
+| 퀀트등급 | SA 퀀트 등급·순위가 주제(Quant Rating, top Quant list, Strong Buy streak). 2026-12-03 sa 13016 '퀀트종목기사 다 날려'로 확장: SA Quant 상·하향 목록, Strong Buy/Sell 유지 목록, 섹터별 저평가·밸류에이션·성장 등급 상위(top-rated·highest-rated) 목록, EPS 수정 순위 | quantum·Quanta·Quantinuum, 증권사 Strong Buy 상향 |
 | 애널리스트 | 등급 상·하향, 목표가 변경, 등급 유지, 지수·자산배분 전략 | 아래 참고 |
 
 - **주가등락은 화이트리스트 방식**이다: 등락 문구(동사+N%) 앞은 회사명과 일반 낱말, 뒤는 `_PM_GENERIC`뿐이어야 제외한다. 재료 낱말을 금지하는 블랙리스트 방식은 고유 재료를 계속 놓쳐서 버렸다.

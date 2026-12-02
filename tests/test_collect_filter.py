@@ -357,6 +357,17 @@ class QuantRatingTests(unittest.TestCase):
             "AMZN: Quant snapshot: HF Sinclair, Intel lead top-rated names; Community Financial System lag",
             "OKLO: Companhia and Iberdrola lead utilities quant picks ahead of Q3 earnings",
             "GM: General Motors leads consumer discretionary stocks with longest Strong Buy streak",
+            "ADSK: Portfolio check: The biggest SA Quant upgrades over the past week",
+            "Mid-cap materials quant: GGB tops; IVPAF, USAR, MP lag",
+            "RGTI: BigBear.ai, ADTRAN lead tech stocks with longest Strong Sell streaks",
+            "AMZN: These ten consumer discretionary stocks have held Strong Buy ratings for weeks",
+            "ASTS: 30 large-cap stocks flashing Sell ratings as year-end approaches",
+            "CVS: Undervalued healthcare stocks as Q3 earnings season winds down",
+            "MTZ: American Airlines tops undervalued industrials stocks ahead of holiday travel rush",
+            "CMCSA: Just three U.S. communication services stocks stand out for attractive valuations",
+            "AMZN: Ten top-rated consumer discretionary stocks as BofA signals a sector rotation",
+            "BRK.A: Berkshire's homebuilder bet shines light on sector's highest- and lowest-rated stocks",
+            "ENSG: Medical device and healthcare services stocks lead sector's EPS revision rankings",
         ):
             self.assertEqual(collect_filters.excluded_reason(subject, "NONE"), "퀀트등급", msg=subject)
 
@@ -369,6 +380,7 @@ class QuantRatingTests(unittest.TestCase):
             "BAC: Quant’s QNT token surges after Clearing House taps tech for bank payments",
             "CRWV: CoreWeave inks cloud deal with quantitative trading firm Hudson River",
             "XYZ: Raymond James upgrades Block to Strong Buy on payments momentum",
+            "NVDA: 'Big Short' Burry cuts bearish tech bets and prefers undervalued stocks",
         ):
             self.assertFalse(collect_filters.is_quant_rating_news(subject), msg=subject)
 
