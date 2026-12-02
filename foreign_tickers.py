@@ -82,6 +82,9 @@ _COMPANIES: list[tuple[str, tuple[str, ...]]] = [
     # 2026-10-12 사용자 지적(sa 9081): 카탈로그 이름이 'CXMT CORPORATION'(전부 대문자)이라 짧은 대문자 약어 제외
     # 규칙에 걸려 별칭이 하나도 없었다. 'CXMT'는 다른 뜻으로 쓰이지 않는 고유 약어라 대소문자 구분해 직접 등록.
     ("688825.SS", ("CXMT", "ChangXin Memory", "ChangXin")),
+    # 2026-12-02 사용자 지시(sa 12968 '할라피뇨에 브로드컴, 오픈ai 연결'): OpenAI 자체 설계 AI 칩 Jalapeño(Broadcom 공동 설계).
+    # OpenAI는 비상장이라 등록부 brands(→상장 모회사)로는 칩이 안 생긴다 — SA 심볼 OPENAI를 여기서 보탠다. Broadcom은 등록부 brands.
+    ("OPENAI", ("Jalapeño", "Jalapeno")),
 ]
 
 
@@ -95,9 +98,13 @@ def _brand_patterns(equivalents: dict) -> list:
     ]
 
 
+# 등록부에 상장 심볼이 없는 회사(비상장 SA 심볼)의 칩 이름
+_CURATED_NAMES = {"OPENAI": "OpenAI"}
+
+
 def _curated_patterns(equivalents: dict) -> list:
     return [
-        (symbol, company_table.company_name(symbol, symbol), {s.upper() for s in (symbol, *equivalents.get(symbol, ()))},
+        (symbol, company_table.company_name(symbol, _CURATED_NAMES.get(symbol, symbol)), {s.upper() for s in (symbol, *equivalents.get(symbol, ()))},
          re.compile(r"(?<![A-Za-z0-9])(?:%s)(?![A-Za-z0-9])"
                     % "|".join(re.escape(a) for a in aliases)))       # 대소문자 구분
         for symbol, aliases in _COMPANIES
@@ -208,15 +215,40 @@ def _gold_hit(text: str) -> bool:
     return False
 
 
+# - 유럽 지수(2026-12-02 사용자 지시, sa 12969 '유로지수 연결'): 포트폴리오 지수 STOXX600(^STOXX)·EUROSTOXX50(^STOXX50E).
+#   'Stoxx 600'·'유럽 증시'·'European stocks'처럼 유럽 시장 전체를 말하면 Stoxx 600, 'Euro Stoxx 50'을 이름으로 쓰면 그쪽만.
+_STOXX600 = re.compile(r"(?<![A-Za-z0-9])(?:Stoxx|STOXX)\s?600(?![0-9])|스톡스\s?600")
+#   영문 'European markets'는 제목 맨 앞(티커 머리 뒤)일 때만 — 'sales … across key European markets'(sa 12869)는 판매 시장이다.
+#   지수 구성 변경('Nokia set to rejoin Euro Stoxx 50'·'재편입')은 지수 칩이 아니다(sa 6682, S&P 500 편입 규칙과 같다).
+_EUROPE_MARKET = re.compile(r"유럽\s*(?:증시|주식시장|주요\s*지수)|"
+                            r"(?<![A-Za-z])Europe(?:an)?\s+(?:stocks|equities|shares|bourses|indexes|indices)(?![A-Za-z])|"
+                            r"^(?:[A-Z0-9.]{1,10}:\s*)?Europe(?:an)?\s+markets?(?![A-Za-z])")
+_INDEX_MEMBERSHIP = re.compile(r"(?:rejoin|join|added\s+to|add(?:s|ed)?\s+to|drop(?:s|ped)?\s+from|removed\s+from|enter(?:s|ed)?|exit(?:s|ed)?)"
+                               r"\s+(?:the\s+)?(?:Euro\s?)?(?:Stoxx|STOXX)|(?:Stoxx|STOXX|스톡스)\s?(?:50|600)\s*(?:지수\s*)?(?:에\s*)?(?:재?편입|편출|제외|입성)", re.I)
+_EUROSTOXX50 = re.compile(r"(?<![A-Za-z0-9])Euro\s?(?:Stoxx|STOXX)\s?50(?![0-9])|EURO\s?STOXX\s?50(?![0-9])|유로\s?스톡스\s?50")
+
+
+def _stoxx600_hit(text: str) -> bool:
+    if _INDEX_MEMBERSHIP.search(text):
+        return False
+    return bool(_STOXX600.search(text) or (_EUROPE_MARKET.search(text) and not _EUROSTOXX50.search(text)))
+
+
+def _eurostoxx50_hit(text: str) -> bool:
+    return bool(_EUROSTOXX50.search(text)) and not _INDEX_MEMBERSHIP.search(text)
+
+
 _ASSET_CHIPS: list[tuple[str, str, object]] = [
     ("BTC", "Bitcoin", lambda t: bool(_CRYPTO_BTC.search(t))),
     ("ETH", "Ethereum", lambda t: bool(_CRYPTO_ETH.search(t))),
     ("GLD", "SPDR Gold Shares", _gold_hit),
+    ("STOXX600", "Stoxx 600", _stoxx600_hit),
+    ("EUROSTOXX50", "Euro Stoxx 50", _eurostoxx50_hit),
 ]
 
 
 def asset_chips_from_titles(titles, tickers: list[str]) -> list[tuple[str, str]]:
-    """제목들(원제·헤드라인)에 나왔는데 칩에 없는 (심볼, 이름) — BTC·ETH·GLD."""
+    """제목들(원제·헤드라인)에 나왔는데 칩에 없는 (심볼, 이름) — BTC·ETH·GLD·유럽 지수."""
     have = {t.strip().upper() for t in tickers if t.strip()}
     return [(symbol, name) for symbol, name, hit in _ASSET_CHIPS
             if symbol not in have and any(hit(t) for t in titles if t)]
