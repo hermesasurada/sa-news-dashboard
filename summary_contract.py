@@ -88,6 +88,25 @@ def _plain_text(value) -> str:
     return text.replace("**", "").replace("__", "").replace("*", "").replace("_", " ")
 
 
+# 원제 대문자 표기 따르기(2026-12-02 sa 12979 — 원제 'Argenx'를 모델이 회사 공식 소문자 'argenx'로 써서 사용자 지적).
+# company_name 안의 전부 소문자인 낱말이 원제에 첫 글자 대문자로 나오면 원제 표기로 바꾼다(헤드라인·요점도 같은 낱말만).
+# 원제도 소문자면(onsemi 등) 그대로, eBay처럼 대소문자가 섞인 낱말·이어 주는 말은 건드리지 않는다.
+_TITLE_CAP_WORD = re.compile(r"(?<![A-Za-z])[A-Z][a-z][a-z0-9]+(?![A-Za-z])")
+_LOWER_NAME_WORD = re.compile(r"[a-z][a-z0-9]+")
+_NAME_GLUE_WORDS = frozenset({"of", "and", "the", "for", "in", "on", "at", "de", "des", "du", "la", "le", "et", "en", "par", "von", "und", "y"})
+
+
+def _follow_title_casing(d: dict, original_title: str) -> None:
+    capped = {w.lower(): w for w in _TITLE_CAP_WORD.findall(original_title)}
+    words = {tok for tok in re.split(r"[\s·,]+", d["company_name"])
+             if _LOWER_NAME_WORD.fullmatch(tok) and tok not in _NAME_GLUE_WORDS and tok in capped}
+    for tok in words:
+        pat = re.compile(rf"(?<![A-Za-z]){re.escape(tok)}(?![A-Za-z])")
+        d["company_name"] = pat.sub(capped[tok], d["company_name"])
+        d["headline"] = pat.sub(capped[tok], d["headline"])
+        d["summary_details"] = [pat.sub(capped[tok], x) for x in d["summary_details"]]
+
+
 def validate(d: dict, original_title: str = "") -> dict:
     """Normalize model output and reject forbidden writing-system leakage.
 
@@ -118,6 +137,8 @@ def validate(d: dict, original_title: str = "") -> dict:
     d["summary_details"] = [item for item in normalized_details if item][:6]
     tc = str(d.get("ticker_color") or "blue").lower()
     d["ticker_color"] = tc if tc in _VALID_COLORS else "blue"
+    if original_title:
+        _follow_title_casing(d, original_title)
 
     korean_blob = d["headline"] + "".join(d["summary_details"])
     if _HAN_RE.search(korean_blob):

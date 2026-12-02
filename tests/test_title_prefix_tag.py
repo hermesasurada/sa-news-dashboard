@@ -29,6 +29,20 @@ def test_jalapeno_links_openai_and_broadcom():
     assert "OPENAI" in tickers and "AVGO" in tickers
 
 
+def test_lowercase_name_follows_title_casing():
+    d = summary_contract.validate({"ticker": "ARGX", "company_name": "argenx SE",
+                                   "headline": "argenx, 후기 임상 성공에 15% 상승", "summary_details": ["argenx 주가 상승"]},
+                                  original_title="ARGX: Argenx rises after late-stage trial win for rare autoimmune disease therapy")
+    assert d["company_name"] == "Argenx SE"
+    assert d["headline"].startswith("Argenx,") and d["summary_details"] == ["Argenx 주가 상승"]
+    d = summary_contract.validate({"ticker": "ON", "company_name": "onsemi", "headline": "onsemi, 인수", "summary_details": ["x"]},
+                                  original_title="onsemi to acquire Ferric for $600M")
+    assert d["company_name"] == "onsemi"                    # 원제도 소문자면 그대로
+    d = summary_contract.validate({"ticker": "BAC", "company_name": "Bank of America", "headline": "h", "summary_details": ["x"]},
+                                  original_title="BAC: Bank Of America Raises Dividend")
+    assert d["company_name"] == "Bank of America"           # 이어 주는 말은 건드리지 않는다
+
+
 def test_model_pick_kept_as_is():
     d = summary_contract.validate({"ticker": "XPO, FDX", "company_name": "XPO·FedEx", "headline": "Citi, XPO 매수 상향",
                                    "summary_details": ["x"]},
