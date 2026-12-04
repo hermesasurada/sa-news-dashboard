@@ -57,7 +57,7 @@ Seeking Alpha 속보 메일을 수집해 한국어로 요약하고 대시보드(
 | 퀀트등급 | SA 퀀트 등급·순위가 주제(Quant Rating, top Quant list, Strong Buy streak). 2026-12-03 sa 13016 '퀀트종목기사 다 날려'로 확장: SA Quant 상·하향 목록, Strong Buy/Sell 유지 목록, 섹터별 저평가·밸류에이션·성장 등급 상위(top-rated·highest-rated) 목록, EPS 수정 순위 | quantum·Quanta·Quantinuum, 증권사 Strong Buy 상향 |
 | 애널리스트 | 등급 상·하향, 목표가 변경, 등급 유지, 지수·자산배분 전략 | 아래 참고 |
 
-- **주가등락은 화이트리스트 방식**이다: 등락 문구(동사+N%) 앞은 회사명과 일반 낱말, 뒤는 `_PM_GENERIC`뿐이어야 제외한다. 재료 낱말을 금지하는 블랙리스트 방식은 고유 재료를 계속 놓쳐서 버렸다.
+- **주가등락은 화이트리스트 방식**이다: 등락 문구(동사+N%) 앞은 회사명과 일반 낱말, 뒤는 `_PM_GENERIC`뿐이어야 제외한다. 재료 낱말을 금지하는 블랙리스트 방식은 고유 재료를 계속 놓쳐서 버렸다. 2026-12-04 sa 13199~13208(업종 동반 하락 10건)로 동사 `loses`·`lost`와 일반 낱말 technology-sector·stocks·come·under·across·cool·pull을 더했다 — 게시 기사 11,357건에 돌려 새로 걸린 23건(전부 업종 시황 동반 등락)을 휴지통으로(백업 `sa_news.pricemove-backup-20261205010513.db`).
 - **애널리스트 판정**: 제목을 `;`로 나눠 절마다 등급 문구를 찾는다. 등급 문구 **앞**이나 등급 없는 다른 절에 회사 고유 재료(`_AR_MATERIAL_RE`: 실적·가이던스·계약·인수·임상·FDA·출시 등)가 있으면 남기고, 등급 문구 **뒤**의 이유('on Marvell deal')는 리포트 근거라 제외한다. `upgrade/downgrade`·`Buy rating`은 증권사 이름(`_AR_BROKER_RE`)이 함께 있을 때만 인정한다 — 상품 업그레이드와 신용·ESG 등급은 남는다. 새 증권사 이름이 안 걸리면 `_AR_BROKER_RE`에 더한다. 등급 없이 견해만 전하는 기사는 범위 밖이다.
 
 ## 티커

@@ -504,6 +504,13 @@ class SimplePriceMoveTests(unittest.TestCase):
             "MRNA: Moderna rallies 12% to set new high",
             "CRWD: Okta (OKTA) rises 11% to set new high",
             "INTC: Intel advances 8%, adding to prior day\u2019s gains",
+            # 2026-12-04 sa 13199~13208 — 'loses' 동사, 업종 시황 낱말(technology-sector·stocks·under·across·cool·pull)
+            "ORCL: Oracle slides 7% amid broad technology-sector pullback",
+            "Arm Holdings drops 11% as chip stocks come under pressure",
+            "MRVL: Marvell Technology loses 7% as chip stocks pull back",
+            "GLW: Corning loses 7% amid broader technology stock weakness",
+            "LITE: Lumentum Holdings retreats 8% as technology shares slide across the sector",
+            "ENTG: Entegris retreats 7% amid semiconductor stock pullback as recent gains cool",
         ):
             self.assertEqual(collect_filters.excluded_reason(subject, "NONE"), "주가등락", msg=subject)
 
@@ -523,6 +530,8 @@ class SimplePriceMoveTests(unittest.TestCase):
             "UNH: Obamacare premiums could rise 14% in 2027",
             "SMCI: Top ETF holders of Super Micro watch the stock surge 15%",
             "Intel, AMD lead semiconductor rout as SOXX drops about 10%",
+            "AAPL: Apple loses 4% under DOJ antitrust probe",
+            "NVDA: Nvidia loses 5% as China export curbs come into force",
         ):
             self.assertFalse(collect_filters.is_simple_price_move(subject), msg=subject)
 
