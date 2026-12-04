@@ -135,6 +135,25 @@ ARTICLE_LIST_COLUMNS = (
 )
 
 
+def _mark_source_cut(items: list[dict]) -> None:
+    """Jina로 요약한 기사에 source_cut(유료벽에서 문장 중간에 끊긴 원문이면 True)을 단다 — 카드 라벨 'Jina(일부)'
+    (2026-12-04 사용자 지시 '전문을 받았는지 화면에서 구분'). 판정은 병행 모드가 Grok 원문으로 갈아 끼울지 정하는
+    grok_bridge.jina_cut과 같다. 원문이 지금도 Jina 것일 때만 본다(Grok 원문으로 바뀌고 재요약 전인 기사는 판정 안 함)."""
+    ids = [a["id"] for a in items if str(a.get("parse_method") or "").startswith("jina")]
+    if not ids:
+        return
+    from grok_bridge import jina_cut                  # grok_bridge가 db를 불러오므로 여기서 늦게 부른다
+    with get_conn() as conn:
+        rows = conn.execute(
+            f"SELECT id, source_method, source_text FROM articles WHERE id IN ({','.join('?' * len(ids))})", ids
+        ).fetchall()
+    cut = {r["id"]: jina_cut(r["source_text"]) for r in rows
+           if str(r["source_method"] or "").startswith("jina") and r["source_text"]}
+    for a in items:
+        if a["id"] in cut:
+            a["source_cut"] = cut[a["id"]]
+
+
 def query_articles(
     q: str = "",
     ticker: str = "",
@@ -240,10 +259,12 @@ def query_articles(
                 (settings.MAX_RETRY,),
             ).fetchone()
 
+    items = [row_to_dict(r) for r in rows]
+    _mark_source_cut(items)
     result = {
         "limit": limit,
         "offset": offset,
-        "items": [row_to_dict(r) for r in rows],
+        "items": items,
     }
     if total is not None:
         result["total"] = total

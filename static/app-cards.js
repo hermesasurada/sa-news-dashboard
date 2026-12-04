@@ -74,10 +74,11 @@ function extractTickers(a) {
 }
 
 // parse_method(db) → 카드에 표기할 수집방식 라벨. NULL(기존행)이면 빈값.
-function parseMethodLabel(m) {
+// cut: 서버 source_cut — Jina 원문이 유료벽에서 끊겼으면 'Jina(일부)'(2026-12-04 사용자 지시, Grok Bot(일부)와 같은 표기)
+function parseMethodLabel(m, cut) {
   if (!m) return '';
   if (m.startsWith('sa_api')) return 'SA API';
-  if (m.startsWith('jina')) return 'Jina';
+  if (m.startsWith('jina')) return cut ? 'Jina(일부)' : 'Jina';
   if (m.startsWith('playwright')) return 'Playwright';
   if (m.startsWith('curl_cffi')) return 'curl';
   if (m === 'grok_partial') return 'Grok Bot(일부)';   // Grok Bot이 드라이브로 넘긴 원문(2026-10-11)
@@ -98,7 +99,7 @@ function renderCard(a) {
       + `onclick="copyArticleId(this)" title="기사 ID 복사${a.email_id ? ` (메일 ID ${escapeAttr(a.email_id)})` : ''}">ID:${articleId}</button>`
     : '';
   const footerMeta = [emailIdLabel, timeLabel].filter(Boolean).join(' · ');
-  const methodLabel = escapeHTML(parseMethodLabel(a.parse_method));
+  const methodLabel = escapeHTML(parseMethodLabel(a.parse_method, a.source_cut));
   const modelLabel = escapeHTML(summaryModelLabel(a.summary_model));
   const metaLine2 = [methodLabel, modelLabel].filter(Boolean).join(' · ');
   const isRead = !!a.is_read;
