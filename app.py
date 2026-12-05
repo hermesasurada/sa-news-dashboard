@@ -38,13 +38,19 @@ async def cache_versioned_static_assets(request, call_next):
         else:
             response.headers["Cache-Control"] = "no-cache"
     elif request.url.path.startswith("/reader-fonts/"):
-        response.headers["Cache-Control"] = "public, max-age=86400"
+        if response.status_code == 200 and "v" in request.query_params:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif request.url.path.startswith("/reader-fonts/ui/"):
+            response.headers["Cache-Control"] = "no-cache"
+        else:
+            response.headers["Cache-Control"] = "public, max-age=86400"
     elif request.url.path == "/api/filters":
         response.headers["Cache-Control"] = "private, max-age=60"
     return response
 
 
 _ASSET_RE = re.compile(r'/static/([A-Za-z0-9._-]+\.(?:js|css))"')
+_READER_ASSET_RE = re.compile(r'/reader-fonts/(fonts\.js|ui/[A-Za-z0-9._-]+\.(?:js|css))"')
 
 
 def _stamp_asset(match) -> str:
@@ -57,6 +63,16 @@ def _stamp_asset(match) -> str:
     return f'/static/{name}?v={v}"'
 
 
+def _stamp_reader_asset(match) -> str:
+    """공용 hermes-reader-fonts 자산 주소에 mtime 버전을 붙인다."""
+    rel = match.group(1)
+    try:
+        v = int((READER_FONT_DIR / rel).stat().st_mtime)
+    except OSError:
+        v = 0
+    return f'/reader-fonts/{rel}?v={v}"'
+
+
 @app.get("/", response_class=HTMLResponse)
 def root():
     # 정적 파일 주소에 mtime 기반 ?v= 를 주입 → 파일 변경 시 새로고침만으로 즉시 반영
@@ -64,11 +80,7 @@ def root():
     # 이 저장소의 정적 파일(/static/*.js·*.css)은 이름을 나열하지 않고 패턴으로 잡는다 — 캐시가 1년
     # 고정(immutable)이라 새 파일을 목록에서 빠뜨리면 고쳐도 브라우저가 옛 파일을 계속 쓴다.
     html = _ASSET_RE.sub(_stamp_asset, html)
-    try:   # 공용 글꼴 목록(fonts.js)도 고치면 바로 보이게
-        v = int((READER_FONT_DIR / "fonts.js").stat().st_mtime)
-    except OSError:
-        v = 0
-    html = html.replace('/reader-fonts/fonts.js"', f'/reader-fonts/fonts.js?v={v}"')
+    html = _READER_ASSET_RE.sub(_stamp_reader_asset, html)
     return HTMLResponse(html)
 
 
