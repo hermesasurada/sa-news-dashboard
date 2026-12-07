@@ -238,17 +238,32 @@ def _eurostoxx50_hit(text: str) -> bool:
     return bool(_EUROSTOXX50.search(text)) and not _INDEX_MEMBERSHIP.search(text)
 
 
+# - 대만 지수(2026-12-07 사용자 지시, sa 13272 '대만지수 추가'): 포트폴리오 지수 TAIWAN(Taiwan Weighted, 가권).
+#   Taiex·대만 증시처럼 대만 시장 전체를 말할 때만 — 'Taiwan'만으로는 정치·투자·밀수 기사(sa 558·566)라 안 본다.
+#   영문 'Taiwan … stock market'은 같은 절 안(60자)일 때만, 'U.S. stock market'처럼 남의 시장이면 뺀다(sa 487 '세계 5위 증시'·11223 공매도 규제).
+_TAIWAN_INDEX = re.compile(r"(?<![A-Za-z])(?:Taiex|TAIEX|Taiwan\s+Weighted)(?![A-Za-z])|"
+                           r"대만\s*(?:증시|주식시장|주가지수|가권|자취안)|(?:가권|자취안)\s*지수|"
+                           r"(?<![A-Za-z])Taiwan(?:'s|’s)?\s+(?:stocks|equities|shares|bourse|benchmark|stock\s+(?:market|exchange|index))(?![A-Za-z])|"
+                           r"(?<![A-Za-z])Taiwan\b[^,;:.]{0,60}?\bstock\s+market(?![A-Za-z])")
+
+
+def _taiwan_index_hit(text: str) -> bool:
+    m = _TAIWAN_INDEX.search(text)
+    return bool(m) and not re.search(r"\b(?:U\.S\.|US|China|Japan|Korea|India|global|world's\s+largest)\s+stock\s+market", m.group(0))
+
+
 _ASSET_CHIPS: list[tuple[str, str, object]] = [
     ("BTC", "Bitcoin", lambda t: bool(_CRYPTO_BTC.search(t))),
     ("ETH", "Ethereum", lambda t: bool(_CRYPTO_ETH.search(t))),
     ("GLD", "SPDR Gold Shares", _gold_hit),
     ("STOXX600", "Stoxx 600", _stoxx600_hit),
     ("EUROSTOXX50", "Euro Stoxx 50", _eurostoxx50_hit),
+    ("TAIWAN", "Taiwan Weighted", _taiwan_index_hit),
 ]
 
 
 def asset_chips_from_titles(titles, tickers: list[str]) -> list[tuple[str, str]]:
-    """제목들(원제·헤드라인)에 나왔는데 칩에 없는 (심볼, 이름) — BTC·ETH·GLD·유럽 지수."""
+    """제목들(원제·헤드라인)에 나왔는데 칩에 없는 (심볼, 이름) — BTC·ETH·GLD·유럽·대만 지수."""
     have = {t.strip().upper() for t in tickers if t.strip()}
     return [(symbol, name) for symbol, name, hit in _ASSET_CHIPS
             if symbol not in have and any(hit(t) for t in titles if t)]

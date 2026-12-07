@@ -21,6 +21,21 @@ def test_europe_index_chips():
     assert not ft._stoxx600_hit("유로스톡스50 1% 상승, 유럽 증시 강세")                                  # 이름을 쓴 지수만
 
 
+def test_taiwan_index_chip():
+    import foreign_tickers as ft
+    # 2026-12-07 사용자 지시, sa 13272 '대만지수 추가' — 포트폴리오 지수 TAIWAN
+    assert ft._taiwan_index_hit("NVDA: Taiwan shares slide as Nvidia shipment review deepens AI concerns")
+    assert ft._taiwan_index_hit("대만 TAIEX, 1991년 이후 최악의 주간 하락 기록")
+    assert ft._taiwan_index_hit("TSM: Taiwan sets new short-selling limits to aid beaten stock market")
+    assert ft._taiwan_index_hit("Nvidia 칩 출하 검토에 대만 증시 최대 5% 급락")
+    assert not ft._taiwan_index_hit("NVDA: Nvidia plans to invest $150B a year in Taiwan")               # 투자 기사
+    assert not ft._taiwan_index_hit("TSM: Taiwan Semi raises growth outlook again")                    # 회사명
+    assert not ft._taiwan_index_hit("Taiwan tensions weigh on U.S. stock market")                      # 남의 시장
+    d = summary_contract.validate({"ticker": "NVDA, TSM", "company_name": "Nvidia·Taiwan Semiconductor Manufacturing",
+                                   "headline": "Nvidia 칩 출하 검토에 대만 증시 최대 5% 급락", "summary_details": ["x"]},
+                                  original_title="NVDA: Taiwan shares slide as Nvidia shipment review deepens AI concerns")
+    assert d["ticker"].endswith("TAIWAN") and d["company_name"].endswith("Taiwan Weighted")
+
 def test_jalapeno_links_openai_and_broadcom():
     d = summary_contract.validate({"ticker": "SFTBY", "company_name": "SoftBank Group", "headline": "h",
                                    "summary_details": ["x"]},
