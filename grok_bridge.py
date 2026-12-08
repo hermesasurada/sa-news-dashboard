@@ -1,8 +1,8 @@
 """Grok Bot 원문 연동(2026-10-11 사용자 결정) — sa는 SA 사이트에 접속하지 않는다.
 
   1. sa가 메일로 받은 새 기사(pending)의 news_id·url을 드라이브 'SA Grok/requests/req_*.json'에 올린다
-  2. Grok Bot이 그 기사를 열어 자세한 핵심 사실(key_facts)을 'SA Grok/results/sa_<news_id>.json'으로 올린다
-     (전문 복제는 저작권·약관 때문에 Grok이 하지 않는다 — 2026-10-11)
+  2. Grok Bot이 그 기사를 열어 'SA Grok/results/sa_<news_id>.json'으로 올린다 — 2026-12-08부터 body가 SA 전문(영문).
+     (2026-10-11~12-07에는 저작권·약관 때문에 전문 대신 한국어로 자세히 옮긴 글·key_facts였다)
   3. sa가 주기적으로 결과를 확인해, 요청한 기사의 결과가 들어와 있으면 원문으로 저장한다
      → 요약·헤드라인·티커는 지금까지와 같은 요약 파이프라인(sa_summarize_claude, 저장 본문 재사용)이 만든다
 
@@ -110,8 +110,8 @@ def send_requests(fold: dict, fail_bad: bool = True) -> int:
 
 
 def _source_text(res: dict) -> str:
-    """요약 입력 텍스트. Grok은 저작권 때문에 전문 대신 자세한 핵심 사실 목록(key_facts)을 준다
-    (2026-10-11 Grok 회신, 사용자 수용). 예전 형식(body)도 받는다."""
+    """요약 입력 텍스트 — title·subtitle·summary·key_facts·quotes·body를 있는 대로 잇는다.
+    2026-12-08부터 body는 SA 전문(영문)이다. 그 전에는 한국어로 옮긴 글·핵심 사실 목록(2026-10-11 Grok 회신)."""
     parts = [str(res.get(k) or "").strip() for k in ("title", "subtitle", "summary")]
     facts = res.get("key_facts")
     if isinstance(facts, str):
