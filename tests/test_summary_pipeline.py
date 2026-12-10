@@ -1162,7 +1162,70 @@ class HybridGrokTests(GrokDriveCase):
             contextlib.redirect_stdout(io.StringIO()),
         ):
             sa_summarize_claude.run_batch(10)
-        self.assertEqual(calls, [(cut, True), (fresh, False)])          # Grok 갱신은 저장 원문, 새 기사는 Jina
+        self.assertEqual(calls, [(cut, True)])                          # Grok 갱신은 저장 원문, 새 기사는 Grok 대기로 보류
+        self.assertEqual(self._status(fresh)["pub_status"], "pending")
         with db.get_conn() as conn:                                     # 갱신돼도 읽음 상태는 그대로(2026-12-02)
             self.assertEqual(conn.execute("SELECT is_read FROM articles WHERE id=?", (cut,)).fetchone()[0], 1)
         self.assertEqual([i["news_id"] for i in self.uploads[0][1]["items"]], ["222"])   # 새 기사도 Grok에 요청
+
+    def _run_hybrid(self):
+        calls = []
+        with (
+            patch.object(settings, "SOURCE_MODE", "hybrid"),
+            patch.object(self.gb, "folders", return_value=self.fold),
+            patch.object(self.gb, "cleanup_requests", return_value=0),
+            patch.object(sa_summarize_claude, "process_article",
+                         side_effect=lambda row, reuse_source=False: calls.append((row["id"], reuse_source)) or True),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            sa_summarize_claude.run_batch(10)
+        return calls
+
+    def _requested(self, aid: int, when: datetime, status: str = "requested") -> None:
+        with db.get_conn() as conn:
+            conn.execute("UPDATE articles SET grok_requested_at=?, grok_status=? WHERE id=?",
+                         (when.isoformat(timespec="seconds"), status, aid))
+
+    def test_hold_minutes_follow_grok_schedule(self):
+        # 2026-12-10 사용자 지시: 밤(요청 20~07시대) 60분, 낮(08~19시대) 160분
+        at = lambda h: datetime(2026, 12, 10, h, 10, tzinfo=self.gb.KST)
+        self.assertEqual((settings.GROK_HOLD_NIGHT_MINUTES, settings.GROK_HOLD_DAY_MINUTES), (60, 160))
+        self.assertEqual([self.gb.hold_minutes(at(h)) for h in (20, 23, 0, 7)], [60] * 4)
+        self.assertEqual([self.gb.hold_minutes(at(h)) for h in (8, 13, 19)], [160] * 3)
+
+    def test_held_until_hold_time_then_jina(self):
+        night, day, day_late, waiting = (self._pending(n) for n in ("111", "222", "333", "444"))
+        unrequested = self._pending("555", url="NO_MAIN_ARTICLE (found 0 related links)")
+        now = datetime(2026, 12, 10, 14, 0, tzinfo=self.gb.KST)
+        self._requested(night, datetime(2026, 12, 10, 1, 0, tzinfo=self.gb.KST))
+        self._requested(day, now - timedelta(minutes=159))
+        self._requested(day_late, now - timedelta(minutes=160))
+        self._requested(waiting, now - timedelta(minutes=20), status="waiting")       # Grok이 다시 시도 중
+        self.assertEqual(self.gb.held_ids(now), {day, waiting})
+        night_now = datetime(2026, 12, 10, 1, 59, tzinfo=self.gb.KST)
+        self.assertIn(night, self.gb.held_ids(night_now))
+        self.assertNotIn(night, self.gb.held_ids(night_now + timedelta(minutes=1)))
+        self.assertNotIn(unrequested, self.gb.held_ids(now))                          # 요청을 못 올린 기사는 바로 Jina
+        with patch.object(settings, "GROK_HOLD_DAY_MINUTES", 0):                      # 0이면 보류 없음
+            self.assertEqual(self.gb.held_ids(now), set())
+
+    def test_hybrid_batch_publishes_grok_result_without_jina(self):
+        fresh = self._pending("111")
+        self._requested(fresh, datetime.now(self.gb.KST) - timedelta(minutes=20))
+        self.results = {"sa_111.json": ("t1", {"status": "full", "attempt": 1, "title": "T", "body": "B" * 300})}
+        self.assertEqual(self._run_hybrid(), [(fresh, True)])            # 저장된 Grok 원문으로만 요약(SA 접속 없음)
+        self.assertEqual(self._status(fresh)["source_method"], "grok")
+
+    def test_hybrid_batch_falls_back_to_jina(self):
+        failed = self._pending("111")                                    # Grok이 최종 실패를 알렸다 → 바로 Jina
+        expired = self._pending("222")                                   # 보류 시간이 지났다 → Jina
+        held = self._pending("333")
+        now = datetime.now(self.gb.KST)
+        self._requested(failed, now - timedelta(minutes=20))
+        self._requested(expired, now - timedelta(minutes=settings.GROK_HOLD_DAY_MINUTES + 1))
+        self._requested(held, now - timedelta(minutes=1))
+        self.results = {"sa_111.json": ("t1", {"status": "failed", "attempt": 3, "final": True})}
+        self.assertEqual(sorted(self._run_hybrid()), [(failed, False), (expired, False)])
+        self.assertEqual(self._status(held)["pub_status"], "pending")
+        # 보류가 풀려 Jina로 게시한 뒤에도 대기 시간(24시간) 안의 Grok 결과는 계속 기다린다
+        self.assertEqual(self._parse_method(expired)["grok_status"], "requested")

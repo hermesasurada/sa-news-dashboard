@@ -17,11 +17,13 @@
     status=failed,  attempt>=3 → 실패 처리(pub_status='failed')
   - 요청 후 GROK_TIMEOUT_HOURS가 지나도 결과가 없으면 실패 처리
 
-병행 모드(hybrid, 2026-11-26 사용자 지시 — 기본값): sa는 지금처럼 Jina로 원문을 받아 곧바로 요약·게시하고,
-같은 기사를 Grok에도 요청해 둔다. Grok 결과가 GROK_HYBRID_WAIT_HOURS 안에 들어오면 Jina가 못 준 경우만 갈아 끼운다
+병행 모드(hybrid, 2026-11-26 사용자 지시 — 기본값): 새 기사를 Grok에 요청하고, 보류 시간(held_ids — 2026-12-10
+사용자 지시, 밤 60분·낮 160분) 동안은 Jina 수집·게시를 미룬다. 그 안에 Grok 결과가 오면 그 원문으로 요약·게시하고,
+Grok이 최종 실패를 알리거나 보류 시간이 지나면 Jina로 원문을 받아 요약·게시한다(12-10 전에는 기다리지 않고 곧바로
+Jina로 게시했다). 게시 뒤에도 Grok 결과가 GROK_HYBRID_WAIT_HOURS 안에 들어오면 Jina가 못 준 경우만 갈아 끼운다
 (collect_updates) — Jina가 실패했거나 유료벽에서 문장 중간에 끊긴 기사(jina_cut), Jina 아닌 짧은 경로로 받은 기사.
-Jina가 전문을 받은 기사는 Grok의 바꿔 쓴 본문보다 원문이 낫기 때문에 그대로 둔다. Grok 쪽 실패·시간 초과는
-기사를 실패 처리하지 않는다(게시 여부는 Jina 쪽이 정한다).
+Jina가 전문을 받아 이미 게시한 기사는 그대로 둔다. Grok 쪽 실패·시간 초과는 기사를 실패 처리하지 않는다
+(게시 여부는 Jina 쪽이 정한다).
 
 드라이브 접근은 gdrive.py(ses1430 계정, drive.file + drive.readonly). 여기서 나는 예외는 요약 배치를
 멈추지 않는다 — 호출부가 잡고 다음 주기에 다시 한다.
@@ -234,6 +236,36 @@ def _grok_worth(row) -> bool:
     if row["source_method"] != "jina_reader":
         return True                                   # SA API 미리보기·curl 같은 짧은 경로
     return jina_cut(row["source_text"])
+
+
+def hold_minutes(requested: datetime) -> int:
+    """병행 모드에서 Grok 결과를 기다리며 Jina 게시를 미루는 시간(분) — 요청 시각(KST)이 Grok의 30분 간격 시간대
+    (20~07시대)면 밤 값, 2시간 간격 시간대(08~19시대)면 낮 값."""
+    hour = requested.astimezone(KST).hour
+    return settings.GROK_HOLD_NIGHT_MINUTES if (hour >= 20 or hour < 8) else settings.GROK_HOLD_DAY_MINUTES
+
+
+def held_ids(now: datetime | None = None) -> set[int]:
+    """병행 모드: Grok 결과를 기다리느라 Jina 수집·게시를 미루는 pending 기사(2026-12-10 사용자 지시).
+    요청을 올렸고 아직 최종 결과가 없으며(requested·waiting) 보류 시간이 남은 기사다. Grok이 최종 실패를 알렸거나
+    (collect_updates가 상태를 바꾼다) 요청을 못 올린 기사(드라이브 장애·SA 링크 아님)는 들어가지 않아 바로 Jina로 간다.
+    결과 수집(sync)을 먼저 돌린 뒤 불러야 한다 — 이번 실행에 도착한 결과는 보류가 끝나는 시각이어도 Grok 것을 쓴다."""
+    now = now or datetime.now(KST)
+    with db.get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, grok_requested_at FROM articles WHERE pub_status = 'pending' "
+            "AND grok_requested_at IS NOT NULL AND grok_status IN ('requested', 'waiting')").fetchall()
+    held = set()
+    for r in rows:
+        try:
+            requested = datetime.fromisoformat(r["grok_requested_at"])
+        except ValueError:
+            continue
+        if requested.tzinfo is None:
+            requested = requested.replace(tzinfo=KST)
+        if now < requested + timedelta(minutes=hold_minutes(requested)):
+            held.add(r["id"])
+    return held
 
 
 def collect_updates(fold: dict) -> dict:

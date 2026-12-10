@@ -279,8 +279,10 @@ def run_grok_batch(batch_size: int) -> BatchResult:
 
 
 def run_hybrid_batch(batch_size: int) -> BatchResult:
-    """병행 모드(2026-11-26 사용자 지시): Grok에 요청을 올리고 들어온 결과로 Jina가 못 준 기사를 다시 요약한 뒤,
-    새 기사는 지금처럼 직접 수집(Jina)으로 요약·게시한다. 드라이브 장애는 직접 수집을 막지 않는다."""
+    """병행 모드(2026-11-26 사용자 지시): Grok에 요청을 올리고 들어온 결과로 요약·게시(게시된 기사는 갱신)한 뒤,
+    Grok 보류 시간이 지났거나 Grok이 못 준 기사만 직접 수집(Jina)으로 요약·게시한다(2026-12-10 사용자 지시 —
+    그 전에는 기다리지 않고 바로 Jina로 게시했다). 드라이브 장애는 직접 수집을 막지 않는다(요청을 못 올린 기사는
+    보류하지 않는다)."""
     import grok_bridge
     try:
         stats = grok_bridge.sync(hybrid=True)
@@ -299,6 +301,10 @@ def run_hybrid_batch(batch_size: int) -> BatchResult:
         else:
             fail += 1
     skip = {r["id"] for r in grok_rows}            # Grok 원문을 받은 기사는 Jina로 다시 받지 않는다
+    held = grok_bridge.held_ids()                  # Grok 결과를 기다리는 새 기사 — 보류 시간 동안 Jina로 받지 않는다
+    if held:
+        print(f"Grok 대기로 게시 보류 {len(held)}건")
+    skip |= held
     rows = [r for r in db.get_pending_due(batch_size=batch_size + len(skip)) if r["id"] not in skip][:batch_size]
     site = _run_site_rows(rows)
     return BatchResult(attempted=min(len(grok_rows), batch_size) + site.attempted,

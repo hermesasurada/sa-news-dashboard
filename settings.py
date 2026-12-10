@@ -50,8 +50,9 @@ PUBLISH_PARSE_TIMEOUT_SECONDS = _env_int("SA_PARSE_TIMEOUT_SECONDS", 200)
 # 20초로는 16건 연속 배치 후반에 SA가 차단을 걸었다(직전에 4021자를 받던
 # 기사가 같은 쿠키로 2자·locked 반환). 25초로 올린다.
 ARTICLE_GAP_SECONDS = _env_int("SA_ARTICLE_GAP_SECONDS", 25, minimum=0)
-# 원문 출처: 'hybrid'(기본, 2026-11-26 사용자 지시) = 직접 수집(Jina)으로 게시하고 Grok Bot에도 요청해, 결과가
-# 대기 시간 안에 오면 Jina가 못 준 기사만 갱신한다(grok_bridge.collect_updates). 'grok' = SA 사이트에 접속하지 않고
+# 원문 출처: 'hybrid'(기본, 2026-11-26 사용자 지시) = Grok Bot에 요청하고 보류 시간(GROK_HOLD_*)만큼 기다린 뒤
+# 결과가 없으면 직접 수집(Jina)으로 게시한다. 게시 뒤에도 대기 시간 안에 Grok 결과가 오면 Jina가 못 준 기사만
+# 갱신한다(grok_bridge.collect_updates). 'grok' = SA 사이트에 접속하지 않고
 # Grok Bot이 드라이브에 올린 원문으로만 요약(2026-10-11~11-25). 'site' = 직접 수집만.
 SOURCE_MODE = os.environ.get("SA_SOURCE_MODE", "hybrid").strip().lower()
 # Grok에 요청한 뒤 이 시간이 지나도 결과가 없으면 실패 처리
@@ -60,6 +61,12 @@ GROK_TIMEOUT_HOURS = _env_int("SA_GROK_TIMEOUT_HOURS", 48, minimum=1)
 # 밀리면 결과가 13~19시간 늦게 와 12시간으로는 전부 버려졌다). 그 안에 final 결과(full이거나 final=true)가 오면
 # 바로 종결하고, 지나면 Jina 판을 그대로 둔다.
 GROK_HYBRID_WAIT_HOURS = _env_int("SA_GROK_HYBRID_WAIT_HOURS", 24, minimum=1)
+# 병행 모드 게시 보류(2026-12-10 사용자 지시): 새 기사는 Grok에 요청만 올리고 이 시간 동안 직접 수집(Jina)을 미룬다.
+# 그 안에 Grok 결과가 오면 그 원문으로 요약·게시하고, Grok이 최종 실패를 알리거나 시간이 지나면 Jina로 처리한다.
+# 값은 12-06~10 Grok 응답 284건의 분포로 사용자가 정했다 — 밤(요청 시각 KST 20~07시대, Grok 30분 간격) 최대 60분,
+# 낮(08~19시대, Grok 2시간 간격) 최대 160분. 0이면 보류 없이 바로 Jina로 게시한다.
+GROK_HOLD_NIGHT_MINUTES = _env_int("SA_GROK_HOLD_NIGHT_MINUTES", 60, minimum=0)
+GROK_HOLD_DAY_MINUTES = _env_int("SA_GROK_HOLD_DAY_MINUTES", 160, minimum=0)
 # Grok full 원문(끝까지 확인)의 최소 길이 — 짧은 SA 기사(배당 선언·실적 속보)는 받되 제목만 온 결과는 거른다
 GROK_FULL_MIN_CHARS = _env_int("SA_GROK_FULL_MIN_CHARS", 100)
 SOURCE_MIN_CHARS = _env_int("SA_SOURCE_MIN_CHARS", 700)
