@@ -357,6 +357,7 @@ def purge_old_deleted(days: int = 30) -> int:
                    source_method    = NULL,
                    source_chars     = NULL,
                    source_locked    = 0,
+                   source_tickers   = NULL,
                    grok_result_json = NULL,
                    fail_reason      = NULL,
                    pub_status       = 'purged'
@@ -452,11 +453,18 @@ def save_source(
         )
 
 
+def save_source_tickers(article_id: int, tickers: list | None) -> None:
+    """직접 수집 때 받은 SA 공식 태깅 티커([{symbol,name}])를 원문 옆에 둔다 — 저장 원문으로 나중에 요약할 때 후보로 쓴다."""
+    with get_conn() as conn:
+        conn.execute("UPDATE articles SET source_tickers = ? WHERE id = ?",
+                     (json.dumps(tickers, ensure_ascii=False) if tickers else None, article_id))
+
+
 def get_source(article_id: int) -> Optional[dict]:
     with get_conn() as conn:
         row = conn.execute(
             """
-            SELECT source_text, source_method, source_chars, source_locked
+            SELECT source_text, source_method, source_chars, source_locked, source_tickers
             FROM articles WHERE id = ?
             """,
             (article_id,),
@@ -471,7 +479,16 @@ def get_source(article_id: int) -> Optional[dict]:
         "method": row["source_method"],
         "chars": int(row["source_chars"] or len(text)),
         "locked": bool(row["source_locked"]),
+        "tickers": _json_list(row["source_tickers"]),
     }
+
+
+def _json_list(raw: str | None) -> list:
+    try:
+        value = json.loads(raw) if raw else []
+    except ValueError:
+        return []
+    return value if isinstance(value, list) else []
 
 
 def log_fetch_attempts(article_id: int, attempts: list) -> None:

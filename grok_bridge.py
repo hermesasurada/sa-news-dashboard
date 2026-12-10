@@ -17,10 +17,10 @@
     status=failed,  attempt>=3 → 실패 처리(pub_status='failed')
   - 요청 후 GROK_TIMEOUT_HOURS가 지나도 결과가 없으면 실패 처리
 
-병행 모드(hybrid, 2026-11-26 사용자 지시 — 기본값): 새 기사를 Grok에 요청하고, 보류 시간(held_ids — 2026-12-10
-사용자 지시, 밤 60분·낮 160분) 동안은 Jina 수집·게시를 미룬다. 그 안에 Grok 결과가 오면 그 원문으로 요약·게시하고,
-Grok이 최종 실패를 알리거나 보류 시간이 지나면 Jina로 원문을 받아 요약·게시한다(12-10 전에는 기다리지 않고 곧바로
-Jina로 게시했다). 게시 뒤에도 Grok 결과가 GROK_HYBRID_WAIT_HOURS 안에 들어오면 Jina가 못 준 경우만 갈아 끼운다
+병행 모드(hybrid, 2026-11-26 사용자 지시 — 기본값): 새 기사를 Grok에 요청하고, Jina 원문은 기다리지 않고 바로
+받아 두되 보류 시간(held_ids — 2026-12-10 사용자 지시, 밤 60분·낮 160분) 동안은 요약·게시를 미룬다. 그 안에 Grok
+전문이 오면 그 원문으로 요약·게시하고(Grok도 일부만 받았으면 Jina가 끊긴 경우만), Grok이 최종 실패를 알리거나 보류
+시간이 지나면 받아 둔 Jina 원문으로 요약·게시한다(12-10 전에는 기다리지 않고 곧바로 Jina로 게시했다). 게시 뒤에도 Grok 결과가 GROK_HYBRID_WAIT_HOURS 안에 들어오면 Jina가 못 준 경우만 갈아 끼운다
 (collect_updates) — Jina가 실패했거나 유료벽에서 문장 중간에 끊긴 기사(jina_cut), Jina 아닌 짧은 경로로 받은 기사.
 Jina가 전문을 받아 이미 게시한 기사는 그대로 둔다. Grok 쪽 실패·시간 초과는 기사를 실패 처리하지 않는다
 (게시 여부는 Jina 쪽이 정한다).
@@ -229,13 +229,15 @@ def jina_cut(text: str | None) -> bool:
     return not lines or not _END_RE.search(lines[-1])
 
 
-def _grok_worth(row) -> bool:
-    """병행 모드에서 Grok 원문으로 갈아 끼울 기사인가."""
-    if row["pub_status"] != "published" or not row["source_text"]:
-        return True                                   # Jina가 아직 못 받았거나 실패했다
+def _grok_worth(row, full: bool = False) -> bool:
+    """병행 모드에서 Grok 원문으로 갈아 끼울 기사인가. full = Grok이 끝까지 읽은 원문(status full)."""
+    if not row["source_text"] or row["source_locked"]:
+        return True                                   # Jina가 아직 못 받았거나 실패했다(잠긴 미리보기만 있다)
     if row["source_method"] != "jina_reader":
         return True                                   # SA API 미리보기·curl 같은 짧은 경로
-    return jina_cut(row["source_text"])
+    if row["pub_status"] != "published" and full:
+        return True                                   # 게시 보류 중에 온 Grok 전문 — Grok 것으로 게시한다(2026-12-10)
+    return jina_cut(row["source_text"])               # 게시된 기사, 또는 Grok도 일부만 받은 경우: Jina가 끊겼을 때만
 
 
 def hold_minutes(requested: datetime) -> int:
@@ -246,7 +248,8 @@ def hold_minutes(requested: datetime) -> int:
 
 
 def held_ids(now: datetime | None = None) -> set[int]:
-    """병행 모드: Grok 결과를 기다리느라 Jina 수집·게시를 미루는 pending 기사(2026-12-10 사용자 지시).
+    """병행 모드: Grok 결과를 기다리느라 게시를 미루는 pending 기사(2026-12-10 사용자 지시 — Jina 원문은 그동안
+    받아만 둔다, sa_summarize_claude.run_hybrid_batch).
     요청을 올렸고 아직 최종 결과가 없으며(requested·waiting) 보류 시간이 남은 기사다. Grok이 최종 실패를 알렸거나
     (collect_updates가 상태를 바꾼다) 요청을 못 올린 기사(드라이브 장애·SA 링크 아님)는 들어가지 않아 바로 Jina로 간다.
     결과 수집(sync)을 먼저 돌린 뒤 불러야 한다 — 이번 실행에 도착한 결과는 보류가 끝나는 시각이어도 Grok 것을 쓴다."""
@@ -274,8 +277,8 @@ def collect_updates(fold: dict) -> dict:
     stats = {"adopted": 0, "kept": 0, "waiting": 0, "failed": 0, "timeout": 0}
     with db.get_conn() as conn:
         rows = conn.execute(
-            "SELECT id, article_url, grok_requested_at, grok_result_mtime, pub_status, source_method, source_text "
-            "FROM articles WHERE grok_requested_at IS NOT NULL AND grok_status IN ('requested', 'waiting') "
+            "SELECT id, article_url, grok_requested_at, grok_result_mtime, pub_status, source_method, source_text, "
+            "source_locked FROM articles WHERE grok_requested_at IS NOT NULL AND grok_status IN ('requested', 'waiting') "
             "AND pub_status IN ('pending', 'published', 'failed')").fetchall()
     if not rows:
         return stats
@@ -313,7 +316,7 @@ def collect_updates(fold: dict) -> dict:
         if not method or not db.source_quality_ok(len(text), False, method):
             stats["failed"] += 1
             continue
-        if not _grok_worth(r):
+        if not _grok_worth(r, full=status == "full"):
             stats["kept"] += 1                        # Jina가 전문을 받았다
             continue
         db.save_source(r["id"], text=text, method=method, locked=False)

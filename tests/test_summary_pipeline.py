@@ -1159,23 +1159,38 @@ class HybridGrokTests(GrokDriveCase):
             patch.object(self.gb, "cleanup_requests", return_value=0),
             patch.object(sa_summarize_claude, "process_article",
                          side_effect=lambda row, reuse_source=False: calls.append((row["id"], reuse_source)) or True),
+            patch.object(sa_summarize_claude, "fetch_source",
+                         side_effect=lambda row: calls.append((row["id"], "fetch")) or True),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             sa_summarize_claude.run_batch(10)
-        self.assertEqual(calls, [(cut, True)])                          # Grok 갱신은 저장 원문, 새 기사는 Grok 대기로 보류
+        # Grok 갱신은 저장 원문, 새 기사는 Jina 원문만 받아 두고 게시는 Grok 대기로 보류
+        self.assertEqual(calls, [(cut, True), (fresh, "fetch")])
         self.assertEqual(self._status(fresh)["pub_status"], "pending")
         with db.get_conn() as conn:                                     # 갱신돼도 읽음 상태는 그대로(2026-12-02)
             self.assertEqual(conn.execute("SELECT is_read FROM articles WHERE id=?", (cut,)).fetchone()[0], 1)
         self.assertEqual([i["news_id"] for i in self.uploads[0][1]["items"]], ["222"])   # 새 기사도 Grok에 요청
 
-    def _run_hybrid(self):
+    PAD = "Apple said it will keep raising prices next year. " * 6 + "\n\n"   # 요약 기준(200자)을 넘기는 앞 문단
+
+    def _run_hybrid(self, fetched: str | None = None):
+        """병행 배치를 돌려 호출 기록을 돌려준다. fetched를 주면 원문만 받기(fetch_source)가 그 글을 Jina 원문으로 저장한다."""
         calls = []
+
+        def fetch(row):
+            calls.append((row["id"], "fetch"))
+            if fetched:
+                db.save_source(row["id"], text=fetched, method="jina_reader", locked=False)
+            return bool(fetched)
+
         with (
             patch.object(settings, "SOURCE_MODE", "hybrid"),
+            patch.object(settings, "ARTICLE_GAP_SECONDS", 0),
             patch.object(self.gb, "folders", return_value=self.fold),
             patch.object(self.gb, "cleanup_requests", return_value=0),
             patch.object(sa_summarize_claude, "process_article",
                          side_effect=lambda row, reuse_source=False: calls.append((row["id"], reuse_source)) or True),
+            patch.object(sa_summarize_claude, "fetch_source", side_effect=fetch),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             sa_summarize_claude.run_batch(10)
@@ -1212,9 +1227,44 @@ class HybridGrokTests(GrokDriveCase):
     def test_hybrid_batch_publishes_grok_result_without_jina(self):
         fresh = self._pending("111")
         self._requested(fresh, datetime.now(self.gb.KST) - timedelta(minutes=20))
+        db.save_source(fresh, text=self.PAD + self.JINA_FULL, method="jina_reader", locked=False)   # 보류 중 받아 둔 Jina 전문
         self.results = {"sa_111.json": ("t1", {"status": "full", "attempt": 1, "title": "T", "body": "B" * 300})}
-        self.assertEqual(self._run_hybrid(), [(fresh, True)])            # 저장된 Grok 원문으로만 요약(SA 접속 없음)
+        self.assertEqual(self._run_hybrid(), [(fresh, True)])            # Grok 전문이 오면 Grok 원문으로 요약
         self.assertEqual(self._status(fresh)["source_method"], "grok")
+
+    def test_held_article_fetches_jina_once_and_waits(self):
+        fresh = self._pending("111")
+        self.assertEqual(self._run_hybrid(fetched=self.PAD + self.JINA_CUT), [(fresh, "fetch")])   # 요청 + 원문만 받기
+        self.assertEqual(self._status(fresh)["source_method"], "jina_reader")
+        self.assertEqual(self._run_hybrid(fetched=self.PAD + self.JINA_CUT), [])        # 보류 중엔 다시 받지 않는다
+        self.assertEqual(self._status(fresh)["pub_status"], "pending")
+        # 보류 시간이 지나면 받아 둔 Jina 원문으로 요약·게시한다(SA에 다시 접속하지 않는다)
+        self._requested(fresh, datetime.now(self.gb.KST) - timedelta(minutes=settings.GROK_HOLD_DAY_MINUTES + 1))
+        self.assertEqual(self._run_hybrid(), [(fresh, True)])
+        self.assertEqual(self._status(fresh)["source_method"], "jina_reader")
+
+    def test_grok_partial_replaces_held_jina_only_when_cut(self):
+        full, cut = self._pending("111"), self._pending("222")
+        now = datetime.now(self.gb.KST)
+        for aid, text in ((full, self.JINA_FULL), (cut, self.JINA_CUT)):
+            db.save_source(aid, text=self.PAD + text, method="jina_reader", locked=False)
+            self._requested(aid, now - timedelta(minutes=20))
+        part = {"status": "partial", "attempt": 3, "final": True, "body": "P" * 300}
+        self.results = {"sa_111.json": ("t1", part), "sa_222.json": ("t1", part)}
+        calls = self._run_hybrid()
+        self.assertEqual(sorted(calls), [(full, True), (cut, True)])     # 둘 다 이번 실행에 게시(Grok이 최종 결과를 줬다)
+        self.assertEqual(self._status(full)["source_method"], "jina_reader")   # Jina 전문은 Grok 일부로 바꾸지 않는다
+        self.assertEqual(self._status(cut)["source_method"], "grok_partial")
+
+    def test_stored_tickers_feed_deferred_summary(self):
+        aid = self._pending("111")
+        db.save_source(aid, text="A" * 800, method="jina_reader", locked=False)
+        db.save_source_tickers(aid, [{"symbol": "AAPL", "name": "Apple"}])
+        self.assertEqual(sa_summarize_claude.parse_article(aid, reuse_source=True)[2],
+                         [{"symbol": "AAPL", "name": "Apple"}])
+        self.assertTrue(sa_summarize_claude.has_site_source(aid))
+        db.save_source(aid, text="A" * 800, method="grok", locked=False)
+        self.assertFalse(sa_summarize_claude.has_site_source(aid))
 
     def test_hybrid_batch_falls_back_to_jina(self):
         failed = self._pending("111")                                    # Grok이 최종 실패를 알렸다 → 바로 Jina
@@ -1225,7 +1275,8 @@ class HybridGrokTests(GrokDriveCase):
         self._requested(expired, now - timedelta(minutes=settings.GROK_HOLD_DAY_MINUTES + 1))
         self._requested(held, now - timedelta(minutes=1))
         self.results = {"sa_111.json": ("t1", {"status": "failed", "attempt": 3, "final": True})}
-        self.assertEqual(sorted(self._run_hybrid()), [(failed, False), (expired, False)])
+        # 받아 둔 원문이 없으면(수집 실패 등) 풀릴 때 Jina로 받아 요약하고, 보류 중인 기사는 원문만 받는다
+        self.assertEqual(sorted(self._run_hybrid(), key=str), sorted([(failed, False), (expired, False), (held, "fetch")], key=str))
         self.assertEqual(self._status(held)["pub_status"], "pending")
         # 보류가 풀려 Jina로 게시한 뒤에도 대기 시간(24시간) 안의 Grok 결과는 계속 기다린다
         self.assertEqual(self._parse_method(expired)["grok_status"], "requested")

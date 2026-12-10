@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS articles (
     source_text     TEXT,
     source_method   TEXT,
     source_chars    INTEGER,
-    source_locked   INTEGER NOT NULL DEFAULT 0
+    source_locked   INTEGER NOT NULL DEFAULT 0,
+    source_tickers  TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_email_time  ON articles(email_time_et DESC);
@@ -208,6 +209,9 @@ def add_missing_columns(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE articles ADD COLUMN source_chars INTEGER")
     if "source_locked" not in cols:
         conn.execute("ALTER TABLE articles ADD COLUMN source_locked INTEGER NOT NULL DEFAULT 0")
+    # SA 공식 태깅 티커(직접 수집 때 받은 [{symbol,name}] JSON) — 원문을 먼저 받아 두고 요약을 나중에 할 때 쓴다(2026-12-10)
+    if "source_tickers" not in cols:
+        conn.execute("ALTER TABLE articles ADD COLUMN source_tickers TEXT")
     # Grok 연동 열(2026-10-11~). 예전엔 grok_bridge가 동기화 때 따로 더했다.
     for col, ddl in (("grok_requested_at", "TEXT"), ("grok_status", "TEXT"),
                      ("grok_attempt", "INTEGER"), ("grok_result_mtime", "TEXT"),

@@ -51,6 +51,7 @@ def cmd_parse(article_id: int):
         print(f"PARSE_CHARS: {len(content)}", file=sys.stderr)
         print("PARSE_LOCKED: 0", file=sys.stderr)
         tickers = r.get("tickers") or []
+        db.save_source_tickers(article_id, tickers)   # 저장 원문으로 나중에 요약할 때(병행 모드 게시 보류) 후보로 쓴다
         if tickers:
             print("SA_TICKERS: " + json.dumps(tickers, ensure_ascii=False), file=sys.stderr)
         print(content)

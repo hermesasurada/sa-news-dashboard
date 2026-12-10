@@ -74,12 +74,12 @@ def parse_article(
     reuse_source: bool = False,
 ) -> tuple[str | None, str | None, list, str | None]:
     """sa_publish.py parse 호출 → (본문, method, 공식티커후보, 오류사유).
-    reuse_source 이면 저장된 source_text 를 쓰고 SA 에 접속하지 않는다.
+    reuse_source 이면 저장된 source_text 를 쓰고 SA 에 접속하지 않는다(공식 태깅 티커도 받아 둔 것을 쓴다).
     성공: (content, method, [{symbol,name}...], None) / 실패: (None, None, [], reason)."""
     if reuse_source:
         src = db.get_source(article_id)
         if src and db.source_quality_ok(src["chars"], src["locked"], src["method"]):
-            return src["text"], src["method"], [], None
+            return src["text"], src["method"], src.get("tickers") or [], None
         return None, None, [], "저장된 본문 없음 또는 품질 미달"
     try:
         result = subprocess.run(
@@ -250,6 +250,28 @@ def process_article(row: dict, *, reuse_source: bool = False) -> bool:
     return ok
 
 
+def fetch_source(row: dict) -> bool:
+    """원문만 받아 저장한다(요약·게시는 하지 않는다 — 병행 모드 게시 보류). 실패는 기사 실패로 한 번 기록한다."""
+    article_id = row["id"]
+    print(f"  [{article_id}] {row.get('ticker', '')} | {(row.get('original_title') or '')[:60]} (원문만 받아 둠)")
+    content, method, _tickers, err = parse_article(article_id)
+    if content and db.source_quality_ok(len(content), False, method):
+        print(f"     원문 저장 ({method}, {len(content)}자) — Grok 대기로 게시 보류")
+        return True
+    reason = (err or "PARSE_FAIL") if not content else \
+        f"본문 품질 미달 ({len(content)}자, 최소 {sa_login_state.effective_min_chars()})"
+    print(f"     파싱 실패: {reason}", file=sys.stderr)
+    print(f"     → {db.mark_attempt_failed(article_id, reason[:200])}")
+    return False
+
+
+def has_site_source(article_id: int) -> bool:
+    """직접 수집으로 받아 둔 쓸 수 있는 원문이 있는가(Grok 원문·잠긴 미리보기 제외)."""
+    src = db.get_source(article_id)
+    return bool(src and not src["locked"] and src["method"] not in ("grok", "grok_partial")
+                and db.source_quality_ok(src["chars"], False, src["method"]))
+
+
 # ── 배치 실행 ──────────────────────────────────────────────────────────────
 
 def run_grok_batch(batch_size: int) -> BatchResult:
@@ -279,10 +301,10 @@ def run_grok_batch(batch_size: int) -> BatchResult:
 
 
 def run_hybrid_batch(batch_size: int) -> BatchResult:
-    """병행 모드(2026-11-26 사용자 지시): Grok에 요청을 올리고 들어온 결과로 요약·게시(게시된 기사는 갱신)한 뒤,
-    Grok 보류 시간이 지났거나 Grok이 못 준 기사만 직접 수집(Jina)으로 요약·게시한다(2026-12-10 사용자 지시 —
-    그 전에는 기다리지 않고 바로 Jina로 게시했다). 드라이브 장애는 직접 수집을 막지 않는다(요청을 못 올린 기사는
-    보류하지 않는다)."""
+    """병행 모드(2026-11-26 사용자 지시): Grok에 요청을 올리고 들어온 결과로 요약·게시(게시된 기사는 갱신)한다.
+    새 기사는 직접 수집(Jina)으로 원문을 바로 받아 두되 요약·게시는 Grok 보류 시간 동안 미루고, 보류가 끝났거나
+    Grok이 못 준 기사만 받아 둔 Jina 원문으로 요약·게시한다(2026-12-10 사용자 지시 — 그 전에는 기다리지 않고 바로
+    Jina로 게시했다). 드라이브 장애는 직접 수집을 막지 않는다(요청을 못 올린 기사는 보류하지 않는다)."""
     import grok_bridge
     try:
         stats = grok_bridge.sync(hybrid=True)
@@ -301,12 +323,13 @@ def run_hybrid_batch(batch_size: int) -> BatchResult:
         else:
             fail += 1
     skip = {r["id"] for r in grok_rows}            # Grok 원문을 받은 기사는 Jina로 다시 받지 않는다
-    held = grok_bridge.held_ids()                  # Grok 결과를 기다리는 새 기사 — 보류 시간 동안 Jina로 받지 않는다
+    held = grok_bridge.held_ids()                  # Grok 결과를 기다리는 새 기사 — 원문만 받아 두고 게시는 미룬다
     if held:
         print(f"Grok 대기로 게시 보류 {len(held)}건")
-    skip |= held
-    rows = [r for r in db.get_pending_due(batch_size=batch_size + len(skip)) if r["id"] not in skip][:batch_size]
-    site = _run_site_rows(rows)
+    rows = [r for r in db.get_pending_due(batch_size=1000) if r["id"] not in skip]
+    # 보류 중이고 원문을 이미 받아 둔 기사는 이번 실행에 할 일이 없다
+    rows = [r for r in rows if not (r["id"] in held and has_site_source(r["id"]))][:batch_size]
+    site = _run_site_rows(rows, fetch_only=held, reuse_stored=True)
     return BatchResult(attempted=min(len(grok_rows), batch_size) + site.attempted,
                        succeeded=ok + site.succeeded, failed=fail + site.failed)
 
@@ -319,19 +342,31 @@ def run_batch(batch_size: int) -> BatchResult:
     return _run_site_rows(db.get_pending_due(batch_size=batch_size))
 
 
-def _run_site_rows(rows: list[dict]) -> BatchResult:
-    """직접 수집(SA 페이지 → Jina 등)으로 요약·게시."""
+def _run_site_rows(rows: list[dict], fetch_only: set[int] | frozenset = frozenset(),
+                   reuse_stored: bool = False) -> BatchResult:
+    """직접 수집(SA 페이지 → Jina 등)으로 요약·게시. 병행 모드(게시 보류)에서는 fetch_only의 기사는 원문만 받아
+    두고, reuse_stored면 원문을 이미 받아 둔 기사는 SA에 다시 접속하지 않고 그 원문으로 요약한다."""
     if not rows:
         print("SA summarize (claude): pending 없음")
         return BatchResult(attempted=0, succeeded=0, failed=0)
     print(f"SA summarize (claude): {len(rows)}건 처리 시작")
     ok = fail = 0
     gap = settings.ARTICLE_GAP_SECONDS
-    for i, row in enumerate(rows):
-        if i and gap > 0:
-            print(f"     SA 요청 간격 {gap}s …")
-            time.sleep(gap)
-        if process_article(row):
+    visited = False                                # SA 접속 사이에만 간격을 둔다
+    for row in rows:
+        stored = reuse_stored and has_site_source(row["id"])
+        if not stored:
+            if visited and gap > 0:
+                print(f"     SA 요청 간격 {gap}s …")
+                time.sleep(gap)
+            visited = True
+        if row["id"] in fetch_only:
+            done = fetch_source(row)
+        elif stored:
+            done = process_article(row, reuse_source=True)
+        else:
+            done = process_article(row)
+        if done:
             ok += 1
         else:
             fail += 1
