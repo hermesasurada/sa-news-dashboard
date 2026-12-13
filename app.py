@@ -1,6 +1,8 @@
 """
 SA News Dashboard — FastAPI 앱
 """
+import json
+import os
 import re
 
 from fastapi import FastAPI, Query, Body, HTTPException
@@ -73,6 +75,20 @@ def _stamp_reader_asset(match) -> str:
     return f'/reader-fonts/{rel}?v={v}"'
 
 
+def _ko_names() -> list:
+    """한글 표기를 고른 인물 [{id, display}](yt·td 인명 소개 창에서 고른 것, 2026-12-13 사용자 지시 'wm·sa에도 한글 표기').
+    공용 name_resolver.korean_names — 못 읽으면 [](이름을 바꾸지 않는다)."""
+    try:
+        import sys
+        lib = os.path.expanduser("~/projects/hermes-llm-log")
+        if lib not in sys.path:
+            sys.path.append(lib)
+        import name_resolver
+        return name_resolver.korean_names()
+    except Exception:
+        return []
+
+
 @app.get("/", response_class=HTMLResponse)
 def root():
     # 정적 파일 주소에 mtime 기반 ?v= 를 주입 → 파일 변경 시 새로고침만으로 즉시 반영
@@ -81,6 +97,8 @@ def root():
     # 고정(immutable)이라 새 파일을 목록에서 빠뜨리면 고쳐도 브라우저가 옛 파일을 계속 쓴다.
     html = _ASSET_RE.sub(_stamp_asset, html)
     html = _READER_ASSET_RE.sub(_stamp_reader_asset, html)
+    names = json.dumps(_ko_names(), ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    html = html.replace("/*KO_NAMES*/[]", names, 1)
     return HTMLResponse(html)
 
 

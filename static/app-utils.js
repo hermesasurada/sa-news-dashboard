@@ -106,3 +106,23 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalObject.SAUtils = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* 한글 표기를 고른 인물(2026-12-13 사용자 지시 'wm·sa에도 한글 표기' — yt·td 인명 소개 창에서 고른 것, 공용
+   persons.prefer_korean). 서버가 index.html에 넣는 SA_KO_NAMES = [{id, display: {로마자 표기: 한글}}]. 카드 요약 글자만 바꾸고
+   (제목·DB 원문은 그대로) 낱말 안·주소·해시태그는 두며, 한 낱말 표기(성)는 앞에 다른 로마자 낱말이 붙으면(Melania Trump),
+   어떤 표기든 뒤에 대문자 낱말·Jr가 이어지면(Trump Media·Trump Jr.) 둔다 — yt·td·wm과 같은 규칙. */
+const _KO_PAIRS = (window.SA_KO_NAMES || []).flatMap(p => Object.entries(p.display || {})).filter(([f, ko]) => f && ko)
+  .sort((a, b) => b[0].length - a[0].length);
+const _KO_MAP = new Map(_KO_PAIRS);
+const _KO_RE = _KO_PAIRS.length
+  ? new RegExp('(' + _KO_PAIRS.map(([f]) => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'g') : null;
+function _koNameOk(text, at, form) {
+  const prev = text[at - 1] || ' ', next = text[at + form.length] || ' ';
+  if (/[가-힣A-Za-z0-9_\/@#.-]/.test(prev) || /[A-Za-z0-9_\/-]/.test(next)) return false;
+  if (/^\s+(?:[A-Z][a-z]|Jr\b|Sr\b)/.test(text.slice(at + form.length))) return false;
+  return /\s/.test(form) || !/[A-Z][A-Za-z.]*\s+$/.test(text.slice(0, at));
+}
+function koNames(text) {
+  if (!_KO_RE || !text) return text;
+  return String(text).replace(_KO_RE, (m, _g, at, whole) => (_koNameOk(whole, at, m) ? _KO_MAP.get(m) : m));
+}

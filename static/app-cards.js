@@ -90,7 +90,7 @@ function parseMethodLabel(m, cut) {
 function renderCard(a) {
   const articleId = Number(a.id) || 0;
   const details = (Array.isArray(a.summary_details) ? a.summary_details : [])
-    .map(detail => `<li>${escapeHTML(detail)}</li>`).join('');
+    .map(detail => `<li>${escapeHTML(koNames(detail))}</li>`).join('');   // 고른 인물은 한글 표기로
   const timeLabel = escapeHTML(formatTime(a.email_time_et));
   // 화면 번호는 DB 기사 ID(articles.id). 예전엔 메일 ID(email_id)를 '기사 ID'라며 보였다
   // (2026-10-08 사용자 지적 — 9364는 메일 ID, 기사 ID는 8885). 메일 ID는 툴팁에 남긴다.
