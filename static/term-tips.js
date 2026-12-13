@@ -2,7 +2,7 @@
    카드 요약 속 용어에 인명과 같은 회색 점선 밑줄을 긋고, 누르면 뜻풀이 창을 띄운다(인명 소개와 같은 방식).
    yt·wm처럼 본문에 각주를 넣지 않는다. 뜻풀이는 공용 용어집(hermes-llm-log/term_glossary —
    yt·wm 요약 각주를 모은 것)에서 서비스 서버의 /api/terms가 찾아 준다.
-   카드마다 같은 용어는 첫 등장 한 번만. ✕는 그 뜻을 sa·td 공통으로 뺀다(공용 DB).
+   카드마다 같은 용어는 첫 등장 한 번만. ✕는 그 뜻을 공용 DB에서 빼 sa·td·yt·wm 모두에서 사라진다.
    카드는 목록 컨테이너를 지켜보다가(MutationObserver) 새로 붙은 것만 묶어서 묻는다 — 무한 스크롤·
    페이지 이동·빈자리 보충 경로를 따로 고칠 필요가 없다. */
 (function (w) {
@@ -75,7 +75,7 @@
       tip.innerHTML = `<div class="tt-name">${esc(item.term)}${sub.length ? ` <span class="tt-sub">${esc(sub.join(" · "))}</span>` : ""}</div>`
         + `<div class="tt-def">${esc(item.definition)}</div>`
         + `<div class="tt-foot">${src ? `<span class="tt-src">${esc(src)}</span>` : ""}`
-        + `<button type="button" class="tt-ex" title="이 뜻을 용어 툴팁에서 뺍니다(sa·td 공통)">✕ 용어 툴팁 제외</button></div>`;
+        + `<button type="button" class="tt-ex" title="이 뜻을 용어 풀이에서 뺍니다(sa·td·yt·wm 공통)">✕ 용어 툴팁 제외</button></div>`;
       tip.querySelector(".tt-ex").onclick = async (e) => {
         e.stopPropagation();
         if (!(await setExcluded(item, true))) return;
