@@ -118,7 +118,9 @@ const _KO_RE = _KO_PAIRS.length
   ? new RegExp('(' + _KO_PAIRS.map(([f]) => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'g') : null;
 function _koNameOk(text, at, form) {
   const prev = text[at - 1] || ' ', next = text[at + form.length] || ' ';
-  if (/[가-힣A-Za-z0-9_\/@#.-]/.test(prev) || /[A-Za-z0-9_\/-]/.test(next)) return false;
+  if (/[가-힣A-Za-z0-9_\/@#.]/.test(prev) || /[A-Za-z0-9_\/]/.test(next)) return false;
+  // 하이픈은 건너편이 로마자·숫자일 때만 막는다(주소 Elon-Musk·Trump-Xi는 두고 Musk-트럼프는 바꾼다)
+  if ((prev === '-' && /[A-Za-z0-9]/.test(text[at - 2] || '')) || (next === '-' && /[A-Za-z0-9]/.test(text[at + form.length + 1] || ''))) return false;
   if (/^\s+(?:[A-Z][a-z]|Jr\b|Sr\b)/.test(text.slice(at + form.length))) return false;
   return /\s/.test(form) || !/[A-Z][A-Za-z.]*\s+$/.test(text.slice(0, at));
 }
