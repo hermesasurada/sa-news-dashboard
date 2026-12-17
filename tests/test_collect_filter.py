@@ -511,6 +511,16 @@ class SimplePriceMoveTests(unittest.TestCase):
             "GLW: Corning loses 7% amid broader technology stock weakness",
             "LITE: Lumentum Holdings retreats 8% as technology shares slide across the sector",
             "ENTG: Entegris retreats 7% amid semiconductor stock pullback as recent gains cool",
+            # 2026-12-18 사용자 지시 '단순 주가 등락뉴스는 수집제외' — 게시 중이던 68건(대장·업종 동반 등락)
+            "LRCX: Lam Research climbs 8% alongside semiconductor equipment peers",
+            "TXN: Texas Instruments adds 5% alongside gains across chip peers",
+            "PS: Pershing Square gains 9% as broad market rally lifts indexes",
+            "SNDK: Sandisk climbs 8% as semiconductor stocks look to stage a rebound",
+            "Coinbase Global retreats 6% as shares break below 52-week low",
+            "DDOG: Datadog resumes gains after recent dip, advances 9%",
+            "CRWV: CoreWeave pushes further lower, drops another 7%",
+            "Dell retreats 7% as it rebounds from Thursday",
+            "LCID: Lucid Group retreats 8% as broader market and EV peers decline",
         ):
             self.assertEqual(collect_filters.excluded_reason(subject, "NONE"), "주가등락", msg=subject)
 
@@ -532,6 +542,11 @@ class SimplePriceMoveTests(unittest.TestCase):
             "Intel, AMD lead semiconductor rout as SOXX drops about 10%",
             "AAPL: Apple loses 4% under DOJ antitrust probe",
             "NVDA: Nvidia loses 5% as China export curbs come into force",
+            "RKLB: Rocket Lab drops 10% alongside FCC approval of Iridium acquisition",
+            "IREN gains 12% alongside launch of first managed-services capacity",
+            "Planet Labs climbs 7% ahead of Q3 results, with revenue estimates revised lower",
+            "GEV: GE Vernova climbs 7% as it doubles quarterly dividend",
+            "TTD: The Trade Desk adds 5% stake in ad-tech startup",
         ):
             self.assertFalse(collect_filters.is_simple_price_move(subject), msg=subject)
 

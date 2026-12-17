@@ -278,7 +278,7 @@ def is_movers_list(subject: str) -> bool:
     return bool(_MOVERS_LIST_RE.search(subject or ""))
 
 
-_PM_VERB = (r"(?:falls?|slides?|slumps?|sinks?|drops?|declines?|tumbles?|plunges?|dips?|slips?|retreats?|sheds?|loses|lost|"
+_PM_VERB = (r"(?:falls?|slides?|slumps?|sinks?|drops?|declines?|tumbles?|plunges?|dips?|slips?|retreats?|sheds?|loses|lost|adds|"
             r"rises?|gains?|jumps?|climbs?|soars?|surges?|rallies|advances?|pops?|spikes?|rebounds?|"
             r"(?:finishes|ends|closes)\s+(?:lower|higher)\s+by|(?:lower|higher)\s+by)")
 _PM_MOVE_RE = re.compile(
@@ -298,6 +298,10 @@ three-day four-session three-session two-day straight second third some today pr
 volatile choppy trading whipsaw new high highs low lows 52-week multi-month fresh set setting reach reaches record
 profit-taking falls fall gets hammered stock shares up over last month bounces retreats rebounds fades posts partial
 technology-sector stocks come comes coming under across cool cools cooling pull pulls pulling
+alongside market markets broadly rise rises rising advances advancing lifts lift lifting indexes indices
+move moves moving look looks stage staging memory ev step joining joins it monthly one-month five-day reverses
+break breaks below nearing resumes dip dips declines declining rallying pushes push further climb climbing bounce bounces
+monday tuesday wednesday thursday friday
 """.split())
 _PM_DAYS = {"monday's", "tuesday's", "wednesday's", "thursday's", "friday's"}
 
