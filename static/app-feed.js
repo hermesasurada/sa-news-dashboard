@@ -279,9 +279,66 @@ async function search(offset = 0, refreshMeta = true) {
 
 /* ── Filter Controls ── */
 function toggleUnreadFilter() {
+  if (_unreadLongFired) { _unreadLongFired = false; return; }   // 길게 누른 뒤 따라오는 click은 필터를 바꾸지 않는다
   document.getElementById('unread-filter').classList.toggle('active');
   savePrefs();
   search(0);
+}
+
+/* ── 미읽음 버튼 길게 누르기 → 확인 후 모두 읽음(2026-12-19 사용자 지시) ──
+   짧게 누르면 지금처럼 필터 토글. 범위는 배지 숫자와 같은 '게시 중인 안읽음 전체'(검색어와 무관). */
+const UNREAD_LONG_PRESS_MS = 600;
+let _unreadPressTimer = null, _unreadLongFired = false, _unreadPressX = 0, _unreadPressY = 0;
+
+function bindUnreadLongPress() {
+  const btn = document.getElementById('unread-filter');
+  if (!btn) return;
+  const cancel = () => { clearTimeout(_unreadPressTimer); _unreadPressTimer = null; };
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || trashView) return;
+    _unreadLongFired = false;
+    _unreadPressX = e.clientX; _unreadPressY = e.clientY;
+    cancel();
+    _unreadPressTimer = setTimeout(() => {
+      _unreadPressTimer = null;
+      _unreadLongFired = true;
+      markAllRead();
+    }, UNREAD_LONG_PRESS_MS);
+  });
+  btn.addEventListener('pointermove', (e) => {
+    if (_unreadPressTimer && Math.hypot(e.clientX - _unreadPressX, e.clientY - _unreadPressY) > 10) cancel();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => btn.addEventListener(t, cancel));
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());   // 휴대폰 길게 누르기 메뉴
+}
+
+async function markAllRead() {
+  const n = (currentQueue && currentQueue.unread) || 0;
+  if (n <= 0) { showToast('안읽은 기사가 없습니다', null, null); return; }
+  if (!window.confirm(`안읽은 기사 ${n}건을 모두 읽음 처리할까요?`)) return;
+  try {
+    const res = await fetch('/api/articles/read-all', { method: 'POST' });
+    if (!res.ok) throw new Error('http ' + res.status);
+    const data = await res.json();
+    search(0);
+    showToast(`${data.count}건 읽음 처리했습니다`, '되돌리기', () => undoReadAll(data.ids), READ_UNDO_DURATION_MS);
+  } catch (e) {
+    showToast('모두 읽음 실패: ' + e.message, null, null);
+  }
+}
+
+async function undoReadAll(ids) {
+  try {
+    const res = await fetch('/api/articles/unread-batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    });
+    if (!res.ok) throw new Error('http ' + res.status);
+    search(0);
+  } catch (e) {
+    showToast('되돌리기 실패: ' + e.message, null, null);
+  }
 }
 
 function toggleTrashView() {

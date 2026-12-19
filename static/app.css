@@ -211,6 +211,8 @@ body {
 }
 .btn-sort:hover,
 .btn-unread:hover { color: var(--ink); }
+/* 미읽음 버튼은 길게 누르면 모두 읽음 — 휴대폰의 글자 선택·길게 누르기 메뉴를 막는다 */
+.btn-unread { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .btn-sort.alt {
   color: var(--accent);
   font-weight: 700;

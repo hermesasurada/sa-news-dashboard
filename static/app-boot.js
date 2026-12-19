@@ -51,6 +51,7 @@
 
 /* ── Init ── */
 async function init() {
+  bindUnreadLongPress();           // 미읽음 버튼: 짧게 = 필터, 길게 = 확인 후 모두 읽음
   applyViewMode();                 // 카드/리스트 — 첫 그리기 전에 걸어 깜빡임을 막는다
   applyReaderFont();               // 저장된 글꼴을 로드 시점에 반영
   applyReaderSize();

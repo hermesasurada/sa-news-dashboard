@@ -243,6 +243,19 @@ def mark_article_read_endpoint(
     return {"id": article_id, "is_read": is_read}
 
 
+@app.post("/api/articles/read-all")
+def mark_all_read_endpoint():
+    """안읽음 기사 전부 읽음 처리. 되돌리기용으로 바꾼 id를 함께 돌려준다."""
+    ids = db.mark_all_read()
+    return {"count": len(ids), "ids": ids}
+
+
+@app.post("/api/articles/unread-batch")
+def mark_unread_batch_endpoint(ids: list[int] = Body(..., embed=True)):
+    """모두 읽음 되돌리기."""
+    return {"count": db.mark_articles_unread(ids)}
+
+
 @app.delete("/api/articles/{article_id}")
 def delete_article_endpoint(article_id: int):
     success = db.delete_article(article_id)

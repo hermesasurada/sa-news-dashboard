@@ -325,6 +325,31 @@ def mark_article_read(article_id: int, is_read: bool = True) -> bool:
         return cur.rowcount > 0
 
 
+def mark_all_read() -> list[int]:
+    """게시 중인 안읽음 기사를 한 번에 읽음으로 바꾸고, 바꾼 id를 돌려준다(되돌리기용).
+    미읽음 버튼 길게 누르기(2026-12-19 사용자 지시)가 쓴다."""
+    with get_conn() as conn:
+        rows = conn.execute(
+            "UPDATE articles SET is_read = 1 "
+            "WHERE is_read = 0 AND pub_status = ? RETURNING id",
+            (STATUS_PUBLISHED,),
+        ).fetchall()
+        return sorted(r[0] for r in rows)
+
+
+def mark_articles_unread(article_ids: list[int]) -> int:
+    """mark_all_read 되돌리기: 주어진 기사들을 다시 안읽음으로. 바꾼 건수를 돌려준다."""
+    ids = [int(i) for i in article_ids]
+    if not ids:
+        return 0
+    with get_conn() as conn:
+        cur = conn.executemany(
+            "UPDATE articles SET is_read = 0 WHERE id = ? AND pub_status = ?",
+            [(i, STATUS_PUBLISHED) for i in ids],
+        )
+        return cur.rowcount
+
+
 def delete_article(article_id: int) -> bool:
     """기사 소프트 삭제 (pub_status='deleted'). 이미 삭제된 레코드면 False.
     last_modified를 삭제 시각으로 갱신 → 30일 경과 영구삭제(purge) 기준이 됨."""

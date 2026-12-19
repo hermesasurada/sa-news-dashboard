@@ -180,6 +180,25 @@ class DatabaseWorkflowTests(unittest.TestCase):
 
         self.assertEqual(changed_rows, 1)
 
+    def test_mark_all_read_and_undo(self):
+        a = self._pending("9101"); self._publish(a)
+        b = self._pending("9102"); self._publish(b)
+        c = self._pending("9103"); self._publish(c)
+        d = self._pending("9104")                      # 아직 게시 전 — 건드리지 않는다
+        self.assertTrue(db.mark_article_read(c, True))   # 이미 읽은 기사는 되돌리기 목록에 안 들어간다
+        self.assertTrue(db.delete_article(b))            # 휴지통 기사도 제외
+
+        ids = db.mark_all_read()
+        self.assertEqual(ids, [a])
+        self.assertEqual(db.mark_all_read(), [])
+
+        self.assertEqual(db.mark_articles_unread(ids), 1)
+        with db.get_conn() as conn:
+            state = dict(conn.execute("SELECT id, is_read FROM articles").fetchall())
+        self.assertEqual(state[a], 0)
+        self.assertEqual(state[c], 1)
+        self.assertEqual(state[d], 0)
+
     def test_init_db_drops_legacy_columns(self):
         path = Path(self._tempdir.name) / "legacy.db"
         import sqlite3
