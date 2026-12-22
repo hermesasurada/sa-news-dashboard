@@ -1,5 +1,5 @@
 /* SA 대시보드 — 설정 창 — 요약 글꼴·글자 크기·요약 모델.
-   전역 범위를 함께 쓰는 일반 스크립트다. index.html이 app.js → app-cards → app-quote → app-actions →
+   전역 범위를 함께 쓰는 일반 스크립트다. index.html이 app.js → app-cards → app-actions →
    app-feed → app-settings → app-boot 순서로 읽는다. */
 /* ── 요약 본문 글꼴 선택 (website-monitor 이식) ──
    설정 창(⚙️) 안 '요약 본문 글꼴' 절에서 고른다(2026-09-30, 별도 버튼·모달 폐지).

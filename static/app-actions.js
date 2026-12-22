@@ -1,5 +1,5 @@
 /* SA 대시보드 — 스와이프·읽음·삭제·되돌리기·토스트.
-   전역 범위를 함께 쓰는 일반 스크립트다. index.html이 app.js → app-cards → app-quote → app-actions →
+   전역 범위를 함께 쓰는 일반 스크립트다. index.html이 app.js → app-cards → app-actions →
    app-feed → app-settings → app-boot 순서로 읽는다. */
 /* ── 모바일 스와이프 → 읽음처리 (telegram-digest 이식) ──
    터치 이벤트만 사용 → 데스크톱 무영향. 좌/우 양방향, 미읽음 카드만. */

@@ -1,5 +1,5 @@
 /* SA 대시보드 — 티커 표·칩 이름과 카드 그리기.
-   전역 범위를 함께 쓰는 일반 스크립트다. index.html이 app.js → app-cards → app-quote → app-actions →
+   전역 범위를 함께 쓰는 일반 스크립트다. index.html이 app.js → app-cards → app-actions →
    app-feed → app-settings → app-boot 순서로 읽는다. */
 // 동일 종목(클래스 차이) 병합 규칙 — 단일 소스는 db.TICKER_ALIASES.
 // loadFilters()가 /api/filters에서 받아와 채움 (실패 시 빈 맵 = 병합 없이 원본 유지).

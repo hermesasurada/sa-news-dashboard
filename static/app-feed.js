@@ -1,5 +1,5 @@
 /* SA 대시보드 — 목록 불러오기 — 무한 스크롤·페이지·주소 동기화·새 기사 알림·검색·휴지통.
-   전역 범위를 함께 쓰는 일반 스크립트다. index.html이 app.js → app-cards → app-quote → app-actions →
+   전역 범위를 함께 쓰는 일반 스크립트다. index.html이 app.js → app-cards → app-actions →
    app-feed → app-settings → app-boot 순서로 읽는다. */
 /* ── 모바일 무한 스크롤(2026-10-20 사용자 지시, wm과 같은 방식) ──
    폭 640px 이하는 페이지 버튼 대신 목록 끝이 화면 아래 600px 안에 들어오면 다음 묶음을 이어 붙인다.
@@ -30,7 +30,6 @@ async function loadMoreArticles() {
     if (fresh.length) {
       cardsEl.insertAdjacentHTML('beforeend', fresh.map(renderCard).join(''));
       attachSwipeHandlers();
-      attachTickerQuoteHandlers();
     }
     const now = cardsEl.querySelectorAll('.card').length;
     if (now >= currentListTotal) _feed.done = true;
@@ -208,7 +207,6 @@ async function refillGrid() {
     if (cardsEl.querySelector(`.card[data-id="${Number(item.id) || 0}"]`)) return;
     cardsEl.insertAdjacentHTML('beforeend', renderCard(item));
     attachSwipeHandlers();
-    attachTickerQuoteHandlers();
   } catch (e) {
     console.error('카드 보충 실패', e);
   } finally {
@@ -260,7 +258,6 @@ async function search(offset = 0, refreshMeta = true) {
 
     cardsEl.innerHTML = data.items.map(renderCard).join('');
     attachSwipeHandlers();
-    attachTickerQuoteHandlers();
     renderPagination(currentListTotal, offset);
 
     // #7: 필터 없는 1페이지 결과로 기준 total 갱신
@@ -392,6 +389,6 @@ document.getElementById('q').addEventListener('keydown', e => {
 // Esc로 모달 닫기
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  hideTickerPopover();
+  HermesQuote.hide();
   closeModelConfig();
 });

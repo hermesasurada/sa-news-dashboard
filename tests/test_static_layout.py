@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
-ORDER = ["app.js", "app-cards.js", "app-quote.js", "app-actions.js",
+ORDER = ["app.js", "app-cards.js", "app-actions.js",
          "app-feed.js", "app-settings.js", "app-boot.js"]
 
 
@@ -49,13 +49,15 @@ class StaticLayoutTests(unittest.TestCase):
         for name in ORDER:
             self.assertNotRegex((STATIC / name).read_text(encoding="utf-8"), r"\bPAGE_SIZE\b")
 
-    def test_term_tips_are_wired_and_same_as_td(self):
-        # 용어 툴팁(2026-11-18)은 td와 글자 단위로 같은 공용 파일 — 한쪽만 고치면 두 화면이 갈라진다.
-        self.assertLess(self.html.index('/static/term-tips.js'), self.html.index("HermesTermTips.mount("))
-        td = Path.home() / "projects" / "telegram-digest" / "static"
-        for name in ("term-tips.js", "term-tips.css"):
-            if (td / name).is_file():
-                self.assertEqual((STATIC / name).read_bytes(), (td / name).read_bytes(), msg=name)
+    def test_shared_ui_comes_from_reader_fonts(self):
+        # 공용 화면 파일은 hermes-reader-fonts/ui/ 한 벌만 쓴다(2026-12-05·12-22) — static/에 사본을 되살리지 않는다.
+        shared = Path.home() / "projects" / "hermes-reader-fonts" / "ui"
+        for name in ("hermes-ui.css", "ticker-quote.js", "ticker-quote.css", "held-chips.js",
+                     "term-tips.js", "term-tips.css"):
+            self.assertIn(f"/reader-fonts/ui/{name}", self.html, msg=name)
+            self.assertTrue((shared / name).is_file(), msg=name)
+            self.assertFalse((STATIC / name).exists(), msg=name)
+        self.assertLess(self.html.index("/reader-fonts/ui/term-tips.js"), self.html.index("HermesTermTips.mount("))
 
     def test_every_local_asset_gets_a_version(self):
         # 캐시가 1년 고정이라 버전 없는 주소가 하나라도 남으면 고쳐도 옛 파일이 보인다.
@@ -70,8 +72,8 @@ class StaticLayoutTests(unittest.TestCase):
                 html = app.root().body.decode("utf-8")
             finally:
                 db.DB_PATH = original
-        assets = re.findall(r'/static/[A-Za-z0-9._-]+\.(?:js|css)[^"]*"', html)
-        self.assertGreaterEqual(len(assets), len(ORDER) + 5)
+        assets = re.findall(r'/(?:static|reader-fonts/ui)/[A-Za-z0-9._-]+\.(?:js|css)[^"]*"', html)
+        self.assertGreaterEqual(len(assets), len(ORDER) + 10)
         for ref in assets:
             self.assertRegex(ref, r"\?v=[1-9]\d*\"$", msg=ref)
 

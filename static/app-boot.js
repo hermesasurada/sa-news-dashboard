@@ -1,5 +1,5 @@
 /* SA 대시보드 — 시작 코드 — 반드시 마지막에 읽힌다(init이 앞 파일의 함수·상태를 모두 쓴다).
-   전역 범위를 함께 쓰는 일반 스크립트다. index.html이 app.js → app-cards → app-quote → app-actions →
+   전역 범위를 함께 쓰는 일반 스크립트다. index.html이 app.js → app-cards → app-actions →
    app-feed → app-settings → app-boot 순서로 읽는다. */
 /* ── 팝업이 열려 있는 동안 뒤 화면 스크롤 막기(2026-10-14 사용자 지시, td와 같은 방식) ──
    html의 overflow-x:clip 때문에 body overflow:hidden이 화면 스크롤로 전달되지 않는다. body를 고정하거나
