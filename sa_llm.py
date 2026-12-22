@@ -377,7 +377,10 @@ def call_codex(
             except Exception:
                 pass
             if proc.returncode != 0 or not text:
-                err = (proc.stderr or "").strip()[:300]
+                try:                              # 사유는 stderr가 아니라 stdout 이벤트에 온다
+                    err = llm_log.codex_failure(proc.stdout, proc.stderr)
+                except Exception:
+                    err = (proc.stderr or "").strip()[:300]
                 print(f"     Codex CLI 오류 (rc={proc.returncode}): {err}", file=sys.stderr)
                 _log_fail(call, f"rc={proc.returncode}: {err[:200]}" if proc.returncode else "empty output")
                 return None, None

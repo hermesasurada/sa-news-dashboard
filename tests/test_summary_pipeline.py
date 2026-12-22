@@ -310,6 +310,16 @@ class LlmLogWiringTests(unittest.TestCase):
         self.assertEqual((rows[0]["status"], rows[0]["model"]), ("error", "grok-4.6"))
         self.assertIn("rc=1", rows[0]["error"])
 
+    def test_call_codex_failure_records_reason_from_events(self):
+        events = json.dumps({"type": "thread.started"}) + "\n" + json.dumps(
+                {"type": "turn.failed", "error": {"message": "You've hit your usage limit."}})
+        with (
+            patch.object(sa_llm.subprocess, "run", return_value=self._proc(events, rc=1)),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(sa_llm.call_codex("p", timeout=5, title="T"), (None, None))
+        self.assertEqual(self._rows()[0]["error"], "rc=1: You've hit your usage limit.")
+
     # ── call_claude ──
     def test_call_claude_records_usage_and_alias(self):
         with patch.object(sa_llm.subprocess, "run", return_value=self._proc(_CLAUDE_STREAM)):
