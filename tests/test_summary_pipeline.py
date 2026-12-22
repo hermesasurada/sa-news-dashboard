@@ -130,11 +130,10 @@ class SummaryPipelineTests(unittest.TestCase):
 
     def test_prompt_uses_only_collected_source_and_does_not_pad(self):
         prompt = sa_summarize_claude._PROMPT_TMPL
-        self.assertIn("SA 사이트 수집본만", prompt)
-        self.assertIn("항목 수를 채우려고 내용을 늘리지 말 것", prompt)
-        self.assertIn("한 항목에 사실 하나만", prompt)
-        self.assertIn("완결형 종결은 쓰지 말 것", prompt)
-        self.assertIn("명사구·체언 종결", prompt)
+        self.assertIn("아래 기사 원문에 있는 내용만", prompt)
+        self.assertIn("1~2개로 충분하다", prompt)
+        self.assertIn("한 항목에 사실 하나", prompt)
+        self.assertIn("명사구·체언으로 끝낸다", prompt)
         self.assertIn("사전 지식", prompt)
         self.assertNotIn("4~6개", prompt)
         self.assertNotIn("핵심 정보를 반드시 포함", prompt)

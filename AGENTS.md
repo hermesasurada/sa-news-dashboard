@@ -70,12 +70,12 @@ Seeking Alpha 속보 메일을 수집해 한국어로 요약하고 대시보드(
 - **같은 회사 심볼 묶음과 칩 표시 표는 증류 기업 등록부가 정본이다**(`company_table.py`가 `~/.hermes/scripts/distill/company_registry.py`를 읽는다). 새 OTC·ADR 심볼은 등록부 그 회사의 `other_symbols`에 넣고 sa에 표를 다시 만들지 않는다. 등록부를 못 읽으면 `company_table.snapshot.json`, 그것도 없으면 빈 표로 돈다.
 - 칩 이름은 그 상장의 `chip_label`, 없으면 회사 정규 이름이다. 아시아 상장(.KS·.T·.TW·.HK·.SS·.SZ)은 이름 배지로 보인다. 시세 조회 상장은 회사 `symbol`이 해외 상장이면 그것, 미국 심볼이면 첫 해외 상장이다.
 - **sa에 남는 고유 규칙**: 바꿔 보일 OTC 목록 `company_table.FOREIGN_KEYS`, 칩을 더할 심볼 `EXTRA_KEYS`, 접미사 없는 코드 `BARE_CODES`, 제목 별칭 `foreign_tickers._COMPANIES`(대소문자 구분), 병합 방향 `db.TICKER_ALIASES`(GOOGL→GOOG, 한국 코드→OTC).
-- **제목 앞 티커('ANT: …')는 SA가 팔로우 종목에 단 태그일 뿐이라 칩에 강제로 넣지 않는다**(2026-11-24 사용자 지시). 모델은 메일 제목을 보지 않고 SA 페이지 원문과 'SA 공식 태깅 후보'(제목 앞 티커 포함)를 받으며, 지시문 ticker 규칙('후보에 있다는 이유만으로 넣지 말고 실질 관련일 때만')에 따라 판단한다.
+- **제목 앞 티커('ANT: …')는 SA가 팔로우 종목에 단 태그일 뿐이라 칩에 강제로 넣지 않는다**(2026-11-24 사용자 지시). 모델은 메일 제목을 보지 않고 SA 페이지 원문과 'SA 공식 태깅 후보'(제목 앞 티커 포함)를 받으며, 지시문 ticker 규칙(제외: '태깅 후보에 있을 뿐인 종목')에 따라 판단한다.
 - **모델이 티커를 비우면 빈 값으로 저장한다**(`AttemptSuccess.ticker=""`). None으로 넘기면 1단계에 저장된 메일 제목 앞 티커가 남는다.
 - 본문에 회사명이 나오는지로 티커를 거르는 규칙은 쓰지 않는다(시험에서 업종 기사의 맞는 티커를 많이 뺐다).
 - **숫자 종목코드 칩은 기업명으로 표기한다**(2330.TW → TSMC). `/api/filters`의 `home_names`를 `app-cards.js`의 `codeLabel`이 쓴다. 영문 티커는 그대로이고, 시세 조회·검색은 계속 코드로 한다.
 - 포트폴리오 이름이 전부 대문자라 별칭이 안 생기는 회사(CXMT)는 `foreign_tickers._COMPANIES`에 직접 넣는다.
-- **경영자 직함으로만 나오는 회사는 티커에서 뺀다**(2026-11-26 사용자 지시): 지시문 '또한 제외' 목록에 'Tesla CEO Elon Musk가 이끄는 Neuralink' 꼴을 적어 둔다. 별도 ⚠️ 줄로 빼면 Haiku가 무시하므로 목록 안에 둔다. 두 회사가 거래로 얽힌 기사는 둘 다 잡는다.
+- **경영자 직함으로만 나오는 회사는 티커에서 뺀다**(2026-11-26 사용자 지시): 지시문 '제외' 목록에 'Tesla CEO Elon Musk가 이끄는 Neuralink' 꼴을 적어 둔다. 별도 ⚠️ 줄로 빼면 Haiku가 무시하므로 목록 안에 둔다. 두 회사가 거래로 얽힌 기사는 둘 다 잡는다.
 - **제목에 자회사·브랜드가 나오면 모회사 티커를 보탠다**(2026-11-20 사용자 지시, 예: Boston Dynamics → 현대차): 등록부 `brands`를 `company_table.brands()`가 {브랜드: 모회사 심볼}로 내려 주고 `foreign_tickers._brand_patterns`가 회사 별칭과 같은 규칙(제목 한정·대소문자 구분·오탐 가드)으로 맞춘다. 등록부 `word_lists`의 no_chip·ambiguous·title_exclude 이름(YouTube·WhatsApp·ESPN 등)과 두 회사가 같이 쓰는 이름은 뺀다. **본문은 보지 않는다**(비교·출처 언급 오탐, 사용자 결정).
 - 모회사의 OTC 심볼이 등록부 `other_symbols`에 없으면 중복 칩이 생길 수 있다. 현대차는 `FOREIGN_KEYS`·`TICKER_ALIASES`(005380·005380.KS·HYMTF → HYMLF)로 묶어 칩이 '현대차'(시세 005380.KS)로 보인다(2026-11-25 사용자 지시).
 - **암호화폐 칩**(2026-11-24 사용자 지시): 원제나 모델 헤드라인에 비트코인·이더리움이 나오면 BTC·ETH 칩을 보탠다(`foreign_tickers._ASSET_CHIPS`·`supplement_asset_chips`, `summary_contract.validate`에서 회사 보충 뒤). 본문은 보지 않는다. 영문은 대소문자 구분(Bitcoin·bitcoin·BTC, Ethereum·ethereum·Ether·ETH), 한글은 '비트코인'·'이더리움'만 — 맨 '이더'는 '트레이더'·'레이더'에 걸린다. 칩이 'NONE'뿐이면 바꿔 넣는다. 심볼은 포트폴리오 crypto 종목이라 시세 팝오버가 원화 시세로 열린다.
@@ -87,6 +87,8 @@ Seeking Alpha 속보 메일을 수집해 한국어로 요약하고 대시보드(
 - **`missing_from_title` 오탐 가드를 지우지 않는다**: Leonardo DRS, `X-class/-like` 복합어, `former`·`aboard` 앞말, ClearBridge 'OO Strategy', Mitsubishi 계열사, Eaton Fiber/Vance, Reliance Industries, Merck KGaA, 다른 Brookfield 상장사, 'for Airbus aircraft', BlackRock 발언·펀드 언급.
 
 ## 요약 모델
+
+- **지시문은 짧게 유지한다**(2026-12-22 사용자 승인, 3,000자 → 1,700자): 티커 판단은 '이번 이벤트의 당사자와 실적에 직접 영향을 받는 상장사' 원칙 하나로 적는다. 빗나간 기사 하나마다 ⚠️ 예외 줄을 더하지 않고 '포함'·'제외' 목록 안에서 고친다. 비교 기록은 llm-ab-harness `prompt_min/RESULT.md`.
 
 - 모델 목록·표시 이름·추론 단계는 공용 LLM 카탈로그(`~/projects/hermes-llm-log/llm_catalog.py`)에서 온다. 화면에 독립된 선택 목록을 만들지 않는다.
 - **카탈로그는 부가 정보다 — 못 불러와도 요약이 멈추면 안 된다.** import는 `try/except Exception`으로 감싸고, 경로는 `sys.path.append`로 뒤에 붙인다. 모델 계열은 선택지 소속이 아니라 `llm_catalog.resolve()`의 provider → 모델 ID 접두어 순으로 판단한다(`summary_config.family`). 검증은 `tests/test_catalog_isolation.py`.

@@ -170,9 +170,7 @@ def attempt_article(row: dict, *, reuse_source: bool = False) -> AttemptSuccess 
         if pairs:
             candidates = (
                 "\n\nSA 공식 태깅 후보 종목(심볼=회사명): " + pairs +
-                "\n- 위 후보 중 본문상 **실질 관련**인 것만 ticker/company_name에 사용(단순 나열·비교대상 제외)."
-                "\n- 심볼·회사명은 이 표기를 그대로 사용(임의 변형 금지)."
-                "\n- 목록에 없어도 본문의 핵심 상장사는 추가 가능."
+                "\n- 위 규칙에 맞는 것만 쓰고 심볼·회사명은 이 표기를 그대로 쓴다. 목록에 없는 핵심 상장사는 추가한다."
             )
     prompt = _PROMPT_TMPL.format(
         content=content[: settings.SUMMARY_CONTENT_LIMIT],

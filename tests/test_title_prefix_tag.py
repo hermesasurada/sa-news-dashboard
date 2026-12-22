@@ -66,4 +66,4 @@ def test_model_pick_kept_as_is():
 
 
 def test_prompt_explains_prefix_tag():
-    assert "후보에 있다는 이유만으로 넣지 말고" in summary_contract._PROMPT_TMPL
+    assert "태깅 후보에 있을 뿐인 종목" in summary_contract._PROMPT_TMPL
