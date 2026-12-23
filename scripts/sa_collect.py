@@ -2,13 +2,12 @@
 """SA news monitor — Stage 1 (Collect).
 
 수집(가벼움): 미읽음 SA 메일에서 envelope 정보만으로 DB에 pending 행을 만든다.
-SA page 접속 없이 동작 → 차단 위험 없음. LLM은 제목 판정 한 번뿐이고 실패해도 수집은 계속한다.
+LLM·SA page 접속 없이 동작 → 차단·지연 위험 없음.
 
 흐름:
   1. extract_sa_urls.py 실행 (배치 = 10건)
   2. 출력 줄 파싱: EMAIL_ID<TAB>EMAIL_TIME_KST<TAB>ORIGINAL_TITLE<TAB>ARTICLE_URL
-  3. ticker prefix 추출 (없으면 'NONE'), 수집 제외 규칙(collect_filters.excluded_reason) 적용,
-     통과한 제목은 모델이 주가등락만 전하는 기사인지 한 번에 판정(auto_filter.price_only)
+  3. ticker prefix 추출 (없으면 'NONE'), 수집 제외 규칙(collect_filters.excluded_reason) 적용
   4. db.insert_pending_article() — 중복(이미 수집)이면 skip
   5. 처리한 email_id 전부 himalaya flag add seen
 
@@ -159,7 +158,6 @@ def main() -> int:
     had_item_failure = False
     auto_rules = auto_filter.active_rules()          # 모델이 매주 더하는 규칙(auto_filter)
     auto_blocked: list[tuple[str, str]] = []
-    fresh: list[tuple[str, str, str, str, str]] = []  # 규칙을 통과한 (email_id, ticker, url, 제목, 시각)
 
     for item in _iter_extracted(lines):
         eid_str = item["email_id"]
@@ -191,17 +189,8 @@ def main() -> int:
             filtered += 1
             filtered_by[reason] = filtered_by.get(reason, 0) + 1
             continue
-        fresh.append((eid_str.strip(), ticker, article_url, original_title, email_time_kst))
-
-    price_only = auto_filter.price_only([f[3] for f in fresh])
-    for eid, ticker, article_url, original_title, email_time_kst in fresh:
-        processed_ids.append(eid)
-        if original_title in price_only:
-            filtered += 1
-            filtered_by['주가등락(모델)'] = filtered_by.get('주가등락(모델)', 0) + 1
-            continue
         aid = db.insert_pending_article(
-            email_id=eid,
+            email_id=eid_str.strip(),
             ticker=ticker,
             article_url=article_url,
             original_title=original_title,
@@ -211,8 +200,9 @@ def main() -> int:
             duplicated += 1
         else:
             inserted += 1
+        processed_ids.append(eid_str.strip())
 
-    auto_filter.record_blocked(auto_blocked, sorted(price_only))
+    auto_filter.record_blocked(auto_blocked)
     # seen 처리 (실패해도 다음 사이클에 중복 INSERT는 email_id UNIQUE로 차단됨)
     seen_ok = mark_seen(processed_ids)
 

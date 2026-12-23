@@ -75,8 +75,7 @@ class AutoFilterTests(unittest.TestCase):
                  {"email_id": "902", "title": "GM: GM opens battery plant", "article_url": "https://x/902"}]
         with mock.patch.object(sa_collect, "run_extract", return_value=["x"]), \
              mock.patch.object(sa_collect, "_iter_extracted", return_value=items), \
-             mock.patch.object(sa_collect, "mark_seen", return_value=True) as seen, \
-             mock.patch.object(af, "price_only", return_value=set()):
+             mock.patch.object(sa_collect, "mark_seen", return_value=True) as seen:
             self.assertEqual(sa_collect.main(), sa_collect.EXIT_OK)
         seen.assert_called_once_with(["901", "902"])
         with db.get_conn() as conn:                                # DB에 없으면 Grok 요청 대상도 아니다
@@ -126,38 +125,6 @@ class AutoFilterTests(unittest.TestCase):
         self.assertEqual(af.active_rules(), [])
         af.record_blocked([("x", "title")])
 
-    def test_price_only_judgement_skips_collection_and_is_reported(self):
-        from scripts import sa_collect
-        titles = ["Anthropic finishes higher by 11%, now up 71% over past month",
-                  "GM: GM opens battery plant", "ENSG: Ensign raises dividend by 4% to $0.0675"]
-        items = [{"email_id": str(n), "title": t, "article_url": f"https://x/{n}"} for n, t in enumerate(titles, 901)]
-        prompts = []
-
-        def fake(prompt, title, valid, timeout, key):
-            self.assertEqual(key, sc.JUDGE_KEY)
-            prompts.append(prompt)
-            return {"drop": [1, 7, "x"]}, "m"                      # 목록에 없는 번호는 버린다
-        with mock.patch.object(sa_collect, "run_extract", return_value=["x"]), \
-             mock.patch.object(sa_collect, "_iter_extracted", return_value=items), \
-             mock.patch.object(sa_collect, "mark_seen", return_value=True) as seen, \
-             mock.patch.object(af, "ask", side_effect=fake):
-            self.assertEqual(sa_collect.main(), sa_collect.EXIT_OK)
-        seen.assert_called_once_with(["901", "902", "903"])
-        self.assertEqual(len(prompts), 1)                          # 새 제목을 한 번에 묻는다
-        self.assertNotIn("Ensign", prompts[0])                     # 배당은 묻지 않고 수집한다
-        with db.get_conn() as conn:
-            got = {r[0] for r in conn.execute("SELECT email_id FROM articles WHERE email_id LIKE '90_'")}
-        self.assertEqual(got, {"902", "903"})
-        self.assertIn(titles[0], af.report(self.run_update({"rules": []})))
-        self.assertEqual(af.report(self.run_update({"rules": []})), "")
-
-    def test_price_only_failure_collects_everything(self):
-        with mock.patch.object(af, "ask", side_effect=RuntimeError("모델 없음")):
-            self.assertEqual(af.price_only(["Dell retreats 7%"]), set())
-        with mock.patch.object(af, "ask") as ask:
-            self.assertEqual(af.price_only([]), set())
-        ask.assert_not_called()
-
     def test_model_slots_fall_back_in_order(self):
         sc.save({"slots": [{"model": "claude-a", "effort": "low"}, {"model": "gpt-b", "effort": "default"}]}, sc.FILTER_KEY)
         self.assertNotEqual(sc.load()["slots"], sc.load(sc.FILTER_KEY)["slots"])      # 요약 설정과 따로 저장
@@ -167,13 +134,6 @@ class AutoFilterTests(unittest.TestCase):
         self.assertEqual((data, model), ({"rules": []}, "gpt-b"))
         self.assertEqual(first.call_args.kwargs["purpose"], "filter")
         second.assert_called_once()
-
-    def test_collection_filter_uses_its_own_model_setting(self):
-        sc.save({"slots": [{"model": "claude-week", "effort": "default"}]}, sc.FILTER_KEY)
-        sc.save({"slots": [{"model": "claude-judge", "effort": "low"}]}, sc.JUDGE_KEY)
-        with mock.patch.object(af.sa_llm, "call_claude", return_value=('{"drop": [1]}', "m")) as call:
-            self.assertEqual(af.price_only(["Dell retreats 7%"]), {"Dell retreats 7%"})
-        self.assertEqual((call.call_args.kwargs["model"], call.call_args.kwargs["reasoning"]), ("claude-judge", "low"))
 
 
 if __name__ == "__main__":

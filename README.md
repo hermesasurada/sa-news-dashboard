@@ -27,7 +27,6 @@ SA 이메일
 | `quote_service.py` | portfolio API 시세 응답 정규화 |
 | `scripts/sa_collect.py` | Stage 1: 미읽음 이메일을 pending으로 적재 |
 | `collect_filters.py` | 수집 제외 규칙(제목 판정) |
-| `auto_filter.py` | 모델이 하는 제외 판단(수집 때 주가등락 판정, 주간 규칙 갱신) |
 | `scripts/sa_summarize_claude.py` | Stage 2: 파싱·요약·발행 |
 | `summary_contract.py` | 요약 지시문·응답 검증·제목 앞 티커 병합 |
 | `sa_llm.py` | Claude·Codex·Grok CLI와 Gemini API 호출기(실행·시간 초과·실패 기록은 `_guarded`·`_rc_failed` 공통) |
