@@ -73,8 +73,9 @@ class SummaryChainTests(unittest.TestCase):
         self.assertEqual(base["slots"], [{"model": "grok-4.7", "effort": "default"}])
         self.assertEqual(sc.normalize({"slots": []})["slots"], base["slots"])          # 비면 기본값
         codex = _sc.llm_catalog.options("codex")[0]["value"]   # 카탈로그 이름 변경에도 안 깨지게
-        ok = {"slots": [{"model": "claude-opus-5-5", "effort": "high"}, {"model": codex, "effort": "medium"},
-                        {"model": "claude-opus-5-5", "effort": "high"}]}                # 같은 모델 여러 칸 허용
+        claude = _sc.llm_catalog.options("claude")[0]["value"]
+        ok = {"slots": [{"model": claude, "effort": "high"}, {"model": codex, "effort": "medium"},
+                        {"model": claude, "effort": "high"}]}                # 같은 모델 여러 칸 허용
         self.assertIsNone(sc.validate(ok, base))
         self.assertIsNotNone(sc.validate({"slots": []}, base))
         self.assertIsNotNone(sc.validate({"slots": [{"model": "grok-4.7"}] * 6}, base))   # 최대 5칸

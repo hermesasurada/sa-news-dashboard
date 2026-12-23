@@ -50,8 +50,9 @@ Seeking Alpha 속보 메일을 수집해 한국어로 요약하고 대시보드(
 | ETF배당 | ETF·펀드 분배 선언 | 기업·리츠 배당 |
 | 주가연속 | 연속 상승·하락의 지속·종료만 전하는 기사 | 재료가 있는 기사 |
 | 지표스크린 | 퀀트·지표 등급으로 종목을 나열한 목록(복수형 stocks·순위 표현, `lead list of …`, 앞머리가 '(형용사)(섹터) stocks with/that') | 단일 종목의 공매도·과매도 언급, 질문형 분석, 실적·섹터 뉴스에 곁들인 순위 |
-| 추천목록 | 증권사 Buy 목록·best ideas·conviction·top picks 명단 | 등급 변경·커버리지 개시와 함께 나온 top picks, 단수 'top pick' |
+| 추천목록 | 증권사 Buy 목록·best ideas·conviction·top picks 명단, 이듬해 추천 명단('top software picks for 2027'·'favorite stocks for 2027', 2026-12-23) | 등급 변경·커버리지 개시와 함께 나온 top picks, 한 회사만 다룬 'top pick'·'one of … top picks'·'added to … list' |
 | 등락목록 | 앞머리가 목록 이름인 자동 생성 등락 목록(Midday Pulse, `S&P 500 gainers:`) | 섹터·주간 시황의 'leads gainers' |
+| 섹터순위 | 연말·연간·월간 성과나 배당 성장으로 섹터 종목을 줄 세운 목록(2026-12-23 사용자 지시): 'stand out for dividend growth', 'best performing … stocks', '… stock winners in 2026', momentum-rated | 단일 기업 기사, 섹터 시황 |
 | 월간순위 | 월 이름·한 달 등락이 기준인 섹터별 상위 종목 순위 | 분기 섹터 리뷰, 주간 시황, 월간 지수 기사 |
 | 주가등락 | 회사 고유 재료 없이 등락폭만 전하는 기사 | 재료 낱말이 하나라도 있는 기사(실적·가이던스·등급·자금조달·행사·제품·질문형) |
 | 퀀트등급 | SA 퀀트 등급·순위가 주제(2026-12-03 사용자 지시): Quant Rating, top Quant list, Strong Buy streak, SA Quant 상·하향 목록, Strong Buy/Sell 유지 목록, 섹터별 저평가·밸류에이션·성장 등급 상위(top-rated·highest-rated) 목록, EPS 수정 순위 | quantum·Quanta·Quantinuum, 증권사 Strong Buy 상향 |

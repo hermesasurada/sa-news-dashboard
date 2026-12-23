@@ -256,9 +256,23 @@ _PICK_LIST_RE = re.compile(
 )
 
 
+# 이듬해 추천 명단(2026-12-23 사용자 지시 — 직접 지운 13835·13946·14013·14043과 같은 꼴): '○○ among Wedbush's
+# top security picks for 2027', '… favorite stocks for 2027', 'JPMorgan's list of 33 top value stocks'.
+# 한 회사만 다룬 'one of JPMorgan's top picks'·'added to … list'와 등급 변경이 붙은 기사는 남긴다.
+_PICK_ROUNDUP_RE = re.compile(
+    r"^(?!.*\b(?:upgrad|downgrad|initiat|one\s+of\b|added\s+to\b)).*(?:"
+    r"\btop\s+(?:[\w&-]+\s+){0,2}picks\b"
+    r"|\btop\s+(?:[\w&-]+\s+){1,2}stocks\s+for\s+20\d\d\b"
+    r"|\blist\s+of\s+(?:\d+\s+)?top\s+(?:[\w&-]+\s+){0,2}stocks?\b"
+    r"|\bfavorite\s+stocks\s+for\s+20\d\d\b|\bFranchise\s+Picks\b)",
+    re.I,
+)
+
+
 def is_broker_pick_list(subject: str) -> bool:
     """증권사·기관의 추천 종목 명단(Buy 목록·best ideas·top picks) 기사인가 → 수집 제외."""
-    return bool(_PICK_LIST_RE.search(subject or ""))
+    s = subject or ""
+    return bool(_PICK_LIST_RE.search(s) or _PICK_ROUNDUP_RE.search(s))
 
 
 # 장중·당일 등락 상위 종목 목록(2026-10-28 사용자 지시, 기사 10170·10171 'Midday Pulse: S&P 500 top intraday
@@ -302,6 +316,8 @@ alongside market markets broadly rise rises rising advances advancing lifts lift
 move moves moving look looks stage staging memory ev step joining joins it monthly one-month five-day reverses
 break breaks below nearing resumes dip dips declines declining rallying pushes push further climb climbing bounce bounces
 monday tuesday wednesday thursday friday
+also for off sell benefits boosted carried follows ground lose loses quantum quantum-computing gaming space chip-related chip-stock ai-stock
+face faces feel weak weaken renewed extend strong trade soar surges jump slides squeeze gathers pace names monthly
 """.split())
 _PM_DAYS = {"monday's", "tuesday's", "wednesday's", "thursday's", "friday's"}
 
@@ -319,7 +335,7 @@ def is_simple_price_move(subject: str) -> bool:
     if not m:
         return False
     head, tail = s[:m.start()], s[m.end():]
-    words = lambda t: re.findall(r"[A-Za-z0-9&'’.-]+", t.replace("’", "'"))
+    words = lambda t: re.findall(r"[A-Za-z0-9&'’.-]+", re.sub(r"\bpeers'", "peers", t.replace("’", "'")))
     # 앞부분: 대문자로 시작하는 낱말은 회사명(최대 6개), 소문자 낱말은 일반 낱말이어야 한다
     caps = 0
     for w in words(head):
@@ -347,6 +363,33 @@ _MONTHLY_RANKING_RE = re.compile(
     r"|\bstocks\s+posted\s+the\s+(?:biggest|best|worst)\s+(?:one|1)-month\s+(?:gains|losses)\b",
     re.I,
 )
+
+
+# 연말·연간·월간 성과와 배당 성장으로 섹터 종목을 줄 세운 목록(2026-12-23 사용자 지시 — 직접 지운 13908·13991·
+# 14203·14287 등과 같은 꼴). 복수 종목의 순위 표현이 있을 때만이라 단일 기업 기사는 남는다.
+_RK_SECTOR = (r"(?:industrials?|tech(?:nology)?|IT|financials?|energy|(?:basic\s+)?materials|utilit(?:y|ies)|health\s?care"
+              r"|biotech|consumer(?:\s+(?:discretionary|staples))?|communications?(?:\s+services)?|real\s+estate|REITs?"
+              r"|semiconductors?|chip|software|(?:cyber)?security|restaurant|bank|retail|growth|value|dividend"
+              r"|(?:large|mid|small)-cap)")
+_SECTOR_RANKING_RES = tuple(re.compile(p, re.I) for p in (
+    r"\bstand\s+out\s+for\s+dividend\s+(?:growth|yield|safety)\b",
+    rf"\b{_RK_SECTOR}\s+stocks?\b.*\b(?:biggest|best|worst|top|weakest)\s+(?:winners|losers|performers|gainers|decliners)\b",
+    rf"\b(?:best|worst|top)[- ]performing\s+(?:{_RK_SECTOR}\s+)?(?:stocks|REITs)\b",
+    rf"\b{_RK_SECTOR}\s+stocks\s+(?:have\s+)?(?:outperformed|underperformed)\s+in\b",
+    rf"\blead\s+{_RK_SECTOR}\s+stocks?(?:['’]\s+{_MONTHS})?\s+(?:winners|losers|gainers|gains|decliners)\b",
+    r"\b(?:biggest|weakest|strongest|best|worst)\s+(?:[\w&’'-]+\s+){0,3}?(?:winners|losers|performers)\b"
+    r".*\b(?:of|in|heading\s+into)\s+(?:20\d\d|year[- ]end)\b",
+    rf"\bamong\s+{_MONTHS}['’]s\s+(?:biggest|best|worst|top)\b",
+    rf"\b{_RK_SECTOR}\s+stocks\s+in\s+{_MONTHS}\s*:|\bstocks\s+surge\s+more\s+than\s+\d+%\s+in\s+{_MONTHS}\b",
+    rf"\bgainer\s+among\s+{_RK_SECTOR}\s+in\s+{_MONTHS}\b",
+    r"\bmomentum-rated\b|\bREITs\s+by\s+short\s+interest\b",
+))
+
+
+def is_sector_ranking(subject: str) -> bool:
+    """연말·연간·월간 성과나 배당 성장으로 섹터 종목을 줄 세운 목록 기사인가 → 수집 제외."""
+    s = subject or ""
+    return any(rx.search(s) for rx in _SECTOR_RANKING_RES)
 
 
 def is_monthly_ranking(subject: str) -> bool:
@@ -377,6 +420,8 @@ _QUANT_RATING_RE = re.compile(
     r"|(?:^(?:[A-Z0-9.]{1,10}:\s*)?|\b(?:tops?|leads?|ten|five|three|\d+)\s+)undervalued\s+(?:[\w&-]+\s+){0,3}stocks\b"
     r"|\bstocks\s+with\s+attractive\s+valuations\b|\bstand\s+out\s+(?:for|on)\s+(?:both\s+)?(?:attractive\s+)?(?:value|valuations?)\b"
     r"|\b(?:top|highest|lowest)-rated\s+(?:[\w&-]+\s+){0,4}(?:stocks?|names)\b|\bhighest-\s+and\s+lowest-rated\b"
+    r"|\bhighest\s+Strong\s+(?:Buy|Sell)\s+ratings\b|\b(?:most|list\s+of)\s+undervalued\s+(?:[\w&-]+\s+){0,3}stocks\b"
+    r"|\bvaluation\s+grades\b"
     r"|\btop\s+growth\s+stocks\b|\bwith\s+strong\s+ratings\b|\bEPS\s+revision\s+rankings\b",
     re.I,
 )
@@ -483,6 +528,8 @@ def excluded_reason(subject: str, ticker: str) -> str | None:
         return '등락목록'
     if is_monthly_ranking(subject):
         return '월간순위'
+    if is_sector_ranking(subject):
+        return '섹터순위'
     if is_simple_price_move(subject):
         return '주가등락'
     if is_quant_rating_news(subject):

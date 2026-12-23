@@ -521,6 +521,12 @@ class SimplePriceMoveTests(unittest.TestCase):
             "CRWV: CoreWeave pushes further lower, drops another 7%",
             "Dell retreats 7% as it rebounds from Thursday",
             "LCID: Lucid Group retreats 8% as broader market and EV peers decline",
+            # 2026-12-23 새던 표현(lose ground·face pressure·quantum-computing·peers’)
+            "AMD: Advanced Micro Devices declines 7% as tech stocks lose ground",
+            "NVTS: Navitas Semiconductor retreats 9% alongside semiconductor peers’ declines",
+            "RGTI: Rigetti Computing loses 9% as quantum-computing peers also decline",
+            "SNDK: Sandisk loses 7% as technology peers face renewed pressure",
+            "RKLB: Rocket Lab slides 7% amid weakness in space stocks",
         ):
             self.assertEqual(collect_filters.excluded_reason(subject, "NONE"), "주가등락", msg=subject)
 
@@ -547,8 +553,41 @@ class SimplePriceMoveTests(unittest.TestCase):
             "Planet Labs climbs 7% ahead of Q3 results, with revenue estimates revised lower",
             "GEV: GE Vernova climbs 7% as it doubles quarterly dividend",
             "TTD: The Trade Desk adds 5% stake in ad-tech startup",
+            "LRCX: Lam Research sheds 7% amid new U.S. chip-export legislation",
+            "SNPS: Synopsys declines 7% as Citi turns defensive on semiconductors",
+            "IonQ retreats about 8% amid prospectus supplement filing",
         ):
             self.assertFalse(collect_filters.is_simple_price_move(subject), msg=subject)
+
+
+class YearEndListTests(unittest.TestCase):
+    """연말 순위·추천 명단(2026-12-23 사용자 지시)."""
+
+    def test_lists_excluded(self):
+        for subject, reason in (
+            ("NUE: These 13 materials stocks stand out for dividend growth as 2026 ends", "섹터순위"),
+            ("CASY: These 10 consumer staples stocks are the sector's biggest winners heading into year-end", "섹터순위"),
+            ("AMD: Netlist, Sandisk and Micron lead technology stock winners in 2026", "섹터순위"),
+            ("MRNA: Ten best performing healthcare stocks so far in 2026", "섹터순위"),
+            ("AMD: Naughty or Nice? The S&P 500’s biggest winners and losers of 2026", "섹터순위"),
+            ("CRWD: Palo Alto, CrowdStrike, Rubrik rank as Wedbush's top security picks for 2027", "추천목록"),
+            ("ADI: Broadcom, Texas Instruments stand out as top semiconductor stocks for 2027: JPM", "추천목록"),
+            ("AAPL: Microsoft, Palantir, Apple among Yorkville Ives favorite stocks for 2027", "추천목록"),
+            ("These 10 healthcare stocks carry the highest Strong Buy ratings before year-end", "퀀트등급"),
+            ("CVS Health, Pfizer among most undervalued healthcare stocks", "퀀트등급"),
+        ):
+            self.assertEqual(collect_filters.excluded_reason(subject, "NONE"), reason, msg=subject)
+
+    def test_single_company_and_theme_news_kept(self):
+        for subject in (
+            "Playing defense: British American Tobacco is one of JPMorgan's top picks",
+            "SPCX: SpaceX added to BofA's 'US 1' list of top stock picks",
+            "PG: Procter & Gamble named a top pick among HPC at Citi with topline, EPS growth to accelerate",
+            "RVMD: These are the favorite stocks of healthcare hedge funds – Goldman",
+            "DLR: Real estate stocks rise alongside broader markets; 2027 may hold positive surprises",
+            "MU: S&P 500 headed for a fourth straight year of double-digit earnings growth",
+        ):
+            self.assertIsNone(collect_filters.excluded_reason(subject, "NONE"), msg=subject)
 
 if __name__ == "__main__":
     unittest.main()
