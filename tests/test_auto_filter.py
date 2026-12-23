@@ -68,6 +68,21 @@ class AutoFilterTests(unittest.TestCase):
         self.assertIn("AAPL: Podcast: holiday sales", af.report(later))
         self.assertEqual(af.report(self.run_update({"rules": []})), "")       # 보고한 기록은 비운다
 
+    def test_collector_skips_titles_blocked_by_auto_rule(self):
+        from scripts import sa_collect
+        self.run_update(self.propose(r"^(?:[A-Z.]+:\s*)?Podcast:"), {"keep": {"0": []}})
+        items = [{"email_id": "901", "title": "AAPL: Podcast: holiday sales", "article_url": "https://x/901"},
+                 {"email_id": "902", "title": "GM: GM opens battery plant", "article_url": "https://x/902"}]
+        with mock.patch.object(sa_collect, "run_extract", return_value=["x"]), \
+             mock.patch.object(sa_collect, "_iter_extracted", return_value=items), \
+             mock.patch.object(sa_collect, "mark_seen", return_value=True) as seen:
+            self.assertEqual(sa_collect.main(), sa_collect.EXIT_OK)
+        seen.assert_called_once_with(["901", "902"])
+        with db.get_conn() as conn:                                # DB에 없으면 Grok 요청 대상도 아니다
+            got = {r[0] for r in conn.execute("SELECT email_id FROM articles WHERE email_id IN ('901', '902')")}
+            blocked = af._read(conn)["rules"][0]["recent"]
+        self.assertEqual((got, blocked), ({"902"}, ["AAPL: Podcast: holiday sales"]))
+
     def test_restoring_an_article_turns_the_rule_off(self):
         self.run_update(self.propose(r"^(?:[A-Z.]+:\s*)?Podcast:"), {"keep": {"0": []}})
         db.restore_article(3)
