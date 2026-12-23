@@ -272,6 +272,7 @@ def call_claude(
     title: str | None = None,
     model: str | None = None,
     reasoning: str | None = None,
+    purpose: str = "summary",
 ) -> tuple[str | None, str | None]:
     """Claude CLI 호출 → (응답 텍스트, 실제 모델ID) 반환. 실패 시 (None, None).
 
@@ -284,7 +285,7 @@ def call_claude(
     chosen = model or CLAUDE_MODEL
     effort = (reasoning or "default").lower()
     with _llm_track(
-        "claude", chosen, purpose="summary", title=title, backend="cli",
+        "claude", chosen, purpose=purpose, title=title, backend="cli",
         reasoning=None if effort == "default" else effort, meta={"alias": chosen},
     ) as call:
         def run():
@@ -348,10 +349,11 @@ def call_codex(
     title: str | None = None,
     model: str = "gpt-6-sol",
     reasoning: str | None = None,
+    purpose: str = "summary",
 ) -> tuple[str | None, str | None]:
     """Codex CLI(GPT) 헤드리스 호출 → (텍스트, 모델ID). 실패 시 (None, None). 읽기 전용 샌드박스."""
     effort = (reasoning or "default").lower()
-    with _llm_track("codex", model, purpose="summary", title=title, backend="cli",
+    with _llm_track("codex", model, purpose=purpose, title=title, backend="cli",
                     reasoning=None if effort == "default" else effort) as call:
         fd, out_path = tempfile.mkstemp(prefix="sa_codex_", suffix=".txt")
         os.close(fd)
@@ -542,6 +544,7 @@ def call_grok(
     title: str | None = None,
     model: str | None = None,
     reasoning: str | None = None,
+    purpose: str = "summary",
 ) -> tuple[str | None, str | None]:
     """grok CLI 헤드리스 호출 → (텍스트, 모델ID). 실패 시 (None, None).
 
@@ -557,7 +560,7 @@ def call_grok(
     chosen = model or GROK_MODEL
     model = chosen or _grok_default_model()
     effort = (reasoning or "default").lower()
-    with _llm_track("grok", model, purpose="summary", title=title, backend="cli",
+    with _llm_track("grok", model, purpose=purpose, title=title, backend="cli",
                     reasoning=None if effort == "default" else effort) as call:
         def run():
             cmd = [GROK_BIN, "-p", prompt, "--output-format", "json"]
@@ -590,13 +593,14 @@ def call_gemini(
     title: str | None = None,
     model: str = "gemini-4-hydrogen",
     reasoning: str | None = None,
+    purpose: str = "summary",
 ) -> tuple[str | None, str | None]:
     """Gemini API(키) 호출 → (텍스트, 모델ID). 실패 시 (None, None) — 429(무료 한도) 포함, 다음 슬롯이 받는다.
 
     reasoning이 default가 아니면 thinkingLevel로 넘긴다. 이력에는 생각 토큰을 포함한 출력 토큰이 남는다.
     """
     effort = (reasoning or "default").lower()
-    with _llm_track("gemini", model, purpose="summary", title=title, backend="http",
+    with _llm_track("gemini", model, purpose=purpose, title=title, backend="http",
                     reasoning=None if effort == "default" else effort) as call:
         if _gemini_api is None:
             print("     Gemini 호출 모듈 없음(hermes-llm-log/gemini_api.py)", file=sys.stderr)

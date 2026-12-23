@@ -544,6 +544,7 @@ body[data-reader-font="chosun"] .card-summary {
   letter-spacing: -.01em; word-break: keep-all; line-height: 1.75; }
 
 /* 글꼴 선택 — 설정 창 안 '요약 본문 글꼴' 절(wm과 같은 구성) */
+.mc-section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--sh-dark); }
 .mc-font { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--sh-dark); }
 .mc-font-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 8px; }
 .mc-font-head strong { font-size: 13px; font-weight: 700; color: var(--ink); }

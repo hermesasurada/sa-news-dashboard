@@ -27,12 +27,15 @@ except Exception:  # noqa: BLE001 — 카탈로그는 부가 정보, 없어도 �
 import db
 
 SETTINGS_KEY = "summary_config"
+FILTER_KEY = "filter_config"      # 수집 제외 판단 모델(2026-12-23 사용자 지시, auto_filter) — 칸 순서대로 폴백
 PROVIDERS = ("claude", "codex", "grok", "gemini")   # gemini = API 키(2026-11-16 사용자 지시)
 MODEL_KEYS = {"claude": "claude_model", "codex": "codex_model", "grok": "grok_model", "gemini": "gemini_model"}
 # 요약 슬롯(2026-10-12 사용자 지시, wm·yt와 같은 방식): 칸마다 모델+추론, 1~5칸.
 # 같은 제공사·같은 모델을 여러 칸에 둘 수 있다(그만큼 자주 시작 모델이 된다).
 MIN_SLOTS, MAX_SLOTS = 1, 5
 DEFAULT_SLOTS = [{"model": "grok-4.7", "effort": "default"}]
+_KEY_DEFAULTS = {SETTINGS_KEY: DEFAULT_SLOTS,
+                 FILTER_KEY: [{"model": "claude-opus-5-6", "effort": "default"}, {"model": "gpt-6.2-sol", "effort": "default"}]}
 _FAMILY_DEFAULTS = {"claude": "claude-opus-5-5", "codex": "gpt-6-sol", "grok": "grok-4.7",
                     "gemini": "gemini-4-hydrogen"}
 FALLBACK_LEVELS = ("default", "low", "medium", "high")
@@ -155,13 +158,13 @@ def _with_family_fields(cfg: dict) -> dict:
 DEFAULT_CONFIG = _with_family_fields({"slots": json.loads(json.dumps(DEFAULT_SLOTS))})
 
 
-def normalize(raw) -> dict:
+def normalize(raw, key: str = SETTINGS_KEY) -> dict:
     """저장값을 형식에 맞춘다. 슬롯이 없으면 옛 형식을 슬롯으로 옮긴다. 비면 기본값."""
     slots = []
     if isinstance(raw, dict):
         slots = _normalize_slots(raw.get("slots")) if "slots" in raw else _legacy_slots(raw)
     if len(slots) < MIN_SLOTS:
-        slots = json.loads(json.dumps(DEFAULT_SLOTS))
+        slots = json.loads(json.dumps(_KEY_DEFAULTS[key]))
     return _with_family_fields({"slots": slots})
 
 
@@ -171,7 +174,7 @@ def validate(raw, current: dict | None = None) -> str | None:
         return "설정 형식이 잘못됐습니다"
     slots = raw.get("slots")
     if not isinstance(slots, list) or not (MIN_SLOTS <= len(slots) <= MAX_SLOTS):
-        return f"요약 슬롯은 {MIN_SLOTS}~{MAX_SLOTS}개여야 합니다"
+        return f"모델 슬롯은 {MIN_SLOTS}~{MAX_SLOTS}개여야 합니다"
     current = current or {}
     saved = [{"model": s["model"], "effort": s["effort"]} for s in current.get("slots") or []]
     options = model_options(current)
@@ -189,27 +192,27 @@ def validate(raw, current: dict | None = None) -> str | None:
     return None
 
 
-def load() -> dict:
+def load(key: str = SETTINGS_KEY) -> dict:
     """저장된 설정. SA_SUMMARY_CONFIG_IGNORE_DB=1(테스트)이거나 못 읽으면 기본값."""
     if os.environ.get("SA_SUMMARY_CONFIG_IGNORE_DB"):
-        return normalize(None)
+        return normalize(None, key)
     try:
         with db.get_conn() as conn:
             _ensure(conn)
-            row = conn.execute("SELECT value FROM app_settings WHERE key = ?", (SETTINGS_KEY,)).fetchone()
-        return normalize(json.loads(row[0]) if row else None)
+            row = conn.execute("SELECT value FROM app_settings WHERE key = ?", (key,)).fetchone()
+        return normalize(json.loads(row[0]) if row else None, key)
     except Exception:
-        return normalize(None)
+        return normalize(None, key)
 
 
-def save(raw) -> dict:
-    cfg = normalize(raw)
+def save(raw, key: str = SETTINGS_KEY) -> dict:
+    cfg = normalize(raw, key)
     with db.get_conn() as conn:
         _ensure(conn)
         conn.execute(
             """INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)
                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at""",
-            (SETTINGS_KEY, json.dumps(cfg, ensure_ascii=False),
+            (key, json.dumps(cfg, ensure_ascii=False),
              datetime.now(timezone.utc).isoformat(timespec="seconds")))
         conn.commit()
     return cfg

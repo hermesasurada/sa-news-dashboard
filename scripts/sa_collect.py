@@ -28,6 +28,7 @@ REPO_ROOT = SCRIPT_DIR.parent
 sys.path.insert(0, str(SCRIPT_DIR))
 sys.path.insert(0, str(REPO_ROOT))
 import db  # noqa: E402
+import auto_filter  # noqa: E402
 from collect_filters import TICKER_PREFIX, excluded_reason  # noqa: E402
 from sa_lock import single_instance  # noqa: E402
 
@@ -155,6 +156,8 @@ def main() -> int:
     filtered = 0
     filtered_by: dict[str, int] = {}
     had_item_failure = False
+    auto_rules = auto_filter.active_rules()          # 모델이 매주 더하는 규칙(auto_filter)
+    auto_blocked: list[tuple[str, str]] = []
 
     for item in _iter_extracted(lines):
         eid_str = item["email_id"]
@@ -176,6 +179,11 @@ def main() -> int:
         # 저가치 뉴스(우선주 배당·실적 프리뷰·펀드 공시) → 수집 제외
         # (INSERT 없이 seen 처리해 재수집 방지)
         reason = excluded_reason(original_title, ticker)
+        if not reason:
+            rule = auto_filter.match(original_title, auto_rules)
+            if rule:
+                reason = f"자동 {rule['label']}"
+                auto_blocked.append((rule["id"], original_title))
         if reason:
             processed_ids.append(eid_str.strip())
             filtered += 1
@@ -194,6 +202,7 @@ def main() -> int:
             inserted += 1
         processed_ids.append(eid_str.strip())
 
+    auto_filter.record_blocked(auto_blocked)
     # seen 처리 (실패해도 다음 사이클에 중복 INSERT는 email_id UNIQUE로 차단됨)
     seen_ok = mark_seen(processed_ids)
 

@@ -58,111 +58,117 @@ function renderSizeSeg() {
    슬롯: 칸마다 모델+추론, 1~5칸, 같은 모델 여러 칸 가능. 라운드로빈: 기사마다 시작 칸을
    돌려 나눠 맡고, 실패하면 나머지 모델이 한 번씩 받는다. */
 const MC_LIMITS = { min: 1, max: 5 };
-let _mc = null;
-let _mcStatus = '';
 
-function _mcState() {
-  return {
-    slots: _mc.config.slots, nextIndex: null, limits: MC_LIMITS,
-    versions: (_mc.model_options || []).map(v => ({ ...v, slot: v.provider })),
-    efforts: _mc.reasoning_options || [],
-    tag: '라운드로빈',
-    hint: '기사마다 시작 슬롯이 돌아가며 요약하고, 실패하면 나머지 모델이 받는다. 같은 모델을 여러 칸에 두면 그만큼 자주 먼저 쓰인다.',
-    status: _mcStatus,
-    notes: [],
-  };
+/*
+ * 모델 슬롯 구역 하나(요약, 수집 제외 판단). 바꾸면 바로 저장한다. 저장은 한 줄로 세워 차례로 보내고,
+ * 뒤에 더 새 변경이 줄 서 있으면 앞 요청의 응답으로 화면을 덮지 않는다(연달아 바꾸면 늦게 온 옛 응답이
+ * 화면을 되돌리던 문제, Astra 검토 2026-09-26). 실패하면 서버가 마지막으로 확인한 상태로 되돌린다.
+ */
+function makeModelSection({ rootId, url, title, tag, hint }) {
+  let data = null, status = '', confirmed = null, saveSeq = 0, saveChain = Promise.resolve();
+  const root = () => document.getElementById(rootId);
+
+  function render() {
+    const slots = data.config.slots;
+    const options = data.model_options || [];
+    ModelSelector.render(root(), {
+      slots, nextIndex: null, limits: MC_LIMITS,
+      versions: options.map(v => ({ ...v, slot: v.provider })),
+      efforts: data.reasoning_options || [],
+      title, tag, hint: hint(data), status, notes: [],
+    }, {
+      onSlotModel(i, value) {
+        save(() => {
+          const option = options.find(o => o.value === value);
+          const previous = slots[i];
+          const effort = option && option.reasoning && !option.reasoning.includes(previous.effort) ? 'default' : previous.effort;
+          slots[i] = { ...previous, model: value, effort };
+          if (effort !== previous.effort) status = '모델에 맞게 추론 수준을 기본값으로 변경했습니다';
+        });
+      },
+      onSlotEffort(i, value) {
+        save(() => { slots[i] = { ...slots[i], effort: value }; });
+      },
+      onAddSlot() {
+        if (slots.length >= MC_LIMITS.max) return;
+        // 아직 안 쓴 모델을 먼저 제안한다(다 쓰였으면 첫 모델).
+        const used = new Set(slots.map(x => x.model));
+        const fresh = options.find(o => o.enabled !== false && !used.has(o.value)) || options.find(o => o.enabled !== false);
+        if (!fresh) return;
+        save(() => { slots.push({ model: fresh.value, effort: 'default' }); });
+      },
+      onRemoveSlot(i) {
+        if (slots.length <= MC_LIMITS.min) return;
+        save(() => { slots.splice(i, 1); });
+      },
+    });
+  }
+
+  async function open() {
+    try {
+      data = await fetchJSON(url);
+      confirmed = JSON.stringify(data.config);
+      status = '';
+      render();
+    } catch (e) {
+      root().textContent = '설정을 불러오지 못했습니다';
+    }
+  }
+
+  function save(mutate) {
+    status = '';
+    mutate();
+    const adjusted = status;
+    const seq = ++saveSeq;
+    status = '저장 중…';
+    render();
+    const job = saveChain.then(async () => {
+      if (seq !== saveSeq) return;          // 뒤의 요청이 최신 상태를 통째로 보낸다
+      try {
+        const r = await fetch(url, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slots: data.config.slots }),
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.detail || r.status);
+        confirmed = JSON.stringify(d.config);
+        if (seq !== saveSeq) return;        // 기다리는 사이 새 변경이 생겼다
+        data = d;
+        status = adjusted || '저장됨';
+      } catch (e) {
+        if (seq !== saveSeq) return;
+        data.config = JSON.parse(confirmed);
+        status = '저장 실패: ' + e.message;
+      }
+      render();
+      setTimeout(() => {
+        if (status === '저장됨') { status = ''; ModelSelector.setStatus(root(), ''); }
+      }, 1400);
+    });
+    saveChain = job.catch(() => {});
+    return job;
+  }
+
+  return { open };
 }
 
-function renderModelConfig() {
-  const root = document.getElementById('model-selector');
-  const slots = _mc.config.slots;
-  const options = _mc.model_options || [];
-  ModelSelector.render(root, _mcState(), {
-    onSlotModel(i, value) {
-      saveModelConfig(() => {
-        const option = options.find(o => o.value === value);
-        const previous = slots[i];
-        const effort = option && option.reasoning && !option.reasoning.includes(previous.effort) ? 'default' : previous.effort;
-        slots[i] = { ...previous, model: value, effort };
-        if (effort !== previous.effort) _mcStatus = '모델에 맞게 추론 수준을 기본값으로 변경했습니다';
-      });
-    },
-    onSlotEffort(i, value) {
-      saveModelConfig(() => { slots[i] = { ...slots[i], effort: value }; });
-    },
-    onAddSlot() {
-      if (slots.length >= MC_LIMITS.max) return;
-      // 아직 안 쓴 모델을 먼저 제안한다(다 쓰였으면 첫 모델).
-      const used = new Set(slots.map(x => x.model));
-      const fresh = options.find(o => o.enabled !== false && !used.has(o.value)) || options.find(o => o.enabled !== false);
-      if (!fresh) return;
-      saveModelConfig(() => { slots.push({ model: fresh.value, effort: 'default' }); });
-    },
-    onRemoveSlot(i) {
-      if (slots.length <= MC_LIMITS.min) return;
-      saveModelConfig(() => { slots.splice(i, 1); });
-    },
-  });
-}
+const summaryModels = makeModelSection({
+  rootId: 'model-selector', url: '/api/summary-config', title: '요약', tag: '라운드로빈',
+  hint: () => '기사마다 시작 슬롯이 돌아가며 요약하고, 실패하면 나머지 모델이 받는다. 같은 모델을 여러 칸에 두면 그만큼 자주 먼저 쓰인다.',
+});
+const filterModels = makeModelSection({
+  rootId: 'filter-selector', url: '/api/filter-config', title: '수집 제외 판단', tag: '순차 폴백',
+  hint: d => '매주 월요일 지난 기사와 휴지통을 보고 제외 규칙을 갱신한다. 첫 슬롯이 맡고, 실패하면 다음 슬롯이 받는다. '
+    + `자동 규칙 ${d.auto.rules}개` + (d.auto.last_run ? ` · 마지막 갱신 ${d.auto.last_run.slice(5, 10)}` : ''),
+});
 
-async function openModelConfig() {
+function openModelConfig() {
   ensureReaderWebFonts();          // 글꼴 견본을 제 글꼴로 보여 주려면 웹폰트가 필요하다
   renderFontList();
   renderSizeSeg();
   document.getElementById('model-modal').classList.add('show');
-  try {
-    _mc = await fetchJSON('/api/summary-config');
-    _mcConfirmed = JSON.stringify(_mc.config);
-    _mcStatus = '';
-    renderModelConfig();
-  } catch (e) {
-    document.getElementById('model-selector').textContent = '설정을 불러오지 못했습니다';
-  }
+  summaryModels.open();
+  filterModels.open();
 }
 function closeModelConfig() {
   document.getElementById('model-modal').classList.remove('show');
-}
-
-/*
- * 변경을 적용하고 바로 저장한다. 저장은 한 줄로 세워 차례로 보내고, 뒤에 더 새 변경이
- * 줄 서 있으면 앞 요청의 응답으로 화면을 덮지 않는다(연달아 바꾸면 늦게 온 옛 응답이
- * 화면을 되돌리던 문제, Astra 검토 2026-09-26). 실패하면 서버가 마지막으로 확인한
- * 상태로 되돌린다.
- */
-let _mcSaveSeq = 0;
-let _mcSaveChain = Promise.resolve();
-let _mcConfirmed = null;           // 서버가 마지막으로 확인한 config
-
-function saveModelConfig(mutate) {
-  if (_mcConfirmed === null) _mcConfirmed = JSON.stringify(_mc.config);
-  _mcStatus = '';
-  mutate();
-  const adjusted = _mcStatus;
-  const seq = ++_mcSaveSeq;
-  _mcStatus = '저장 중…';
-  renderModelConfig();
-  const job = _mcSaveChain.then(async () => {
-    if (seq !== _mcSaveSeq) return;          // 뒤의 요청이 최신 상태를 통째로 보낸다
-    try {
-      const r = await fetch('/api/summary-config', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slots: _mc.config.slots }),
-      });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.detail || r.status);
-      _mcConfirmed = JSON.stringify(d.config);
-      if (seq !== _mcSaveSeq) return;        // 기다리는 사이 새 변경이 생겼다
-      _mc = d;
-      _mcStatus = adjusted || '저장됨';
-    } catch (e) {
-      if (seq !== _mcSaveSeq) return;
-      _mc.config = JSON.parse(_mcConfirmed);
-      _mcStatus = '저장 실패: ' + e.message;
-    }
-    renderModelConfig();
-    setTimeout(() => {
-      if (_mcStatus === '저장됨') { _mcStatus = ''; ModelSelector.setStatus(document.getElementById('model-selector'), ''); }
-    }, 1400);
-  });
-  _mcSaveChain = job.catch(() => {});
-  return job;
 }

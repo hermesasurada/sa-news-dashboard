@@ -20,6 +20,7 @@ hermes gateway 쪽에 있습니다. 머신 재구성/이전 시 이 문서로 �
 | sa-collect | `0,30 * * * *` (30분마다) | sa_collect.sh | no-agent, deliver=local |
 | sa-publish | `10,40 * * * *` (collect +10분) | sa_publish.sh → `sa_summarize_claude.py --batch 10` | no-agent, deliver=local |
 | sa-purge | `30 3 * * *` (매일 03:30) | sa_purge.sh → `sa_purge_deleted.py --days 30` | no-agent, deliver=local |
+| sa-filter-update | `15 8 * * 1` (월 08:15) | sa_filter_update.sh → `sa_filter_update.py` | no-agent, deliver=텔레그램 |
 
 - collect → publish 순서 전제(collect가 10분 내 완료). 각 잡은 `fcntl` 단일 인스턴스 락으로
   틱 겹침을 방지(`scripts/sa_lock.py`) — 이전 배치가 돌고 있으면 다음 틱은 skip.
@@ -36,6 +37,7 @@ cp deploy/hermes-scripts/*.sh ~/.hermes/scripts/ && chmod +x ~/.hermes/scripts/s
 hermes cron create "0,30 * * * *" --name sa-collect --script sa_collect.sh --no-agent --deliver local
 hermes cron create "10,40 * * * *" --name sa-publish --script sa_publish.sh --no-agent --deliver local
 hermes cron create "30 3 * * *"    --name sa-purge   --script sa_purge.sh   --no-agent --deliver local
+hermes cron create "15 8 * * 1"    --name sa-filter-update --script sa_filter_update.sh --no-agent --deliver telegram:<chat_id>
 ```
 
 ## 셔임 변경 시

@@ -46,6 +46,7 @@ Stage 2 Publish
 | `sa-collect` | 매시 `00,30분` | `~/.hermes/scripts/sa_collect.sh` |
 | `sa-publish` | 매시 `10,40분` | `~/.hermes/scripts/sa_publish.sh` |
 | `sa-purge` | 매일 `03:30` | `~/.hermes/scripts/sa_purge.sh` |
+| `sa-filter-update` | 월 `08:15` | `~/.hermes/scripts/sa_filter_update.sh` |
 
 각 작업은 `scripts/sa_lock.py`의 `fcntl` lock으로 중복 실행을 막는다. 활성 shim과 `deploy/hermes-scripts/` 사본은 항상 함께 갱신한다.
 

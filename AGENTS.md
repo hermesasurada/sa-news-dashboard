@@ -9,6 +9,7 @@ Seeking Alpha 속보 메일을 수집해 한국어로 요약하고 대시보드(
 |---|---|
 | `scripts/sa_collect.py` | 수집 흐름: 메일 읽기 → pending 적재 → seen 처리 |
 | `collect_filters.py` | 수집 제외 규칙 전부(`is_*`, `excluded_reason`) |
+| `auto_filter.py`, `scripts/sa_filter_update.py` | 수집 제외 규칙 주간 자동 갱신(모델 제안 → 코드 검사 → 모델 판정) |
 | `scripts/extract_sa_urls.py` | himalaya 출력에서 기사 주소 추출 |
 | `scripts/sa_summarize_claude.py` | 발행 흐름: 원문 → 요약 → 검증 → DB 발행 |
 | `summary_contract.py` | 요약 계약: 지시문(`_PROMPT_TMPL`)·응답 검증(`validate`)·`_checked_summary` |
@@ -18,7 +19,7 @@ Seeking Alpha 속보 메일을 수집해 한국어로 요약하고 대시보드(
 | `grok_bridge.py`, `gdrive.py` | Grok Bot 원문 통로(grok 모드) |
 | `db.py` | 연결, 기사 조회·검색, 읽음·삭제, 발행 대기열 |
 | `db_schema.py` | 테이블·검색 색인 정의와 나중에 더한 열 |
-| `summary_config.py` | 요약 슬롯 설정 |
+| `summary_config.py` | 모델 슬롯 설정(요약 `summary_config`, 수집 제외 판단 `filter_config`) |
 | `company_table.py`, `foreign_tickers.py`, `ticker_names.py` | 티커 표·제목 보정·회사명 |
 | `sa_url.py` | 기사 주소 다듬기(`strip_utm`) |
 | `app.py` | FastAPI 엔드포인트 |
@@ -31,7 +32,7 @@ Seeking Alpha 속보 메일을 수집해 한국어로 요약하고 대시보드(
 - **원문 받기는 별도 프로세스로 둔다**(`sa_summarize_claude.parse_article` → `sa_publish.py parse`). 시간 초과 때 브라우저까지 확실히 끊기 위한 장치다.
 - 옛 설계·디버깅 메모(2026-05~08)는 `docs/archive/`에 있다 — 현재 구조와 다른 내용이 섞여 있어 규칙의 근거로 쓰지 않는다. **진입 파일·`tools/` 스크립트를 `--help`로 확인하지 않는다**(`backfill_email_time_kst.py` 등은 인자를 무시하고 실제로 돈다).
 - **테스트**: `venv/bin/python -m pytest -q`, `node tests/test_app_utils.js`. 테스트는 이름을 가진 모듈을 직접 부르거나 patch한다(규칙은 `collect_filters`, 흐름은 `sa_collect`). 운영 DB를 건드리지 않는다 — `main()`·`app`을 부르는 테스트는 `db.init_db`를 막거나 `db.DB_PATH`를 임시 DB로 돌린다.
-- 크론 진입점은 `~/.hermes/scripts/sa_{collect,publish,purge}.sh`이고 `deploy/hermes-scripts/`에 사본을 둔다. 둘을 함께 고친다.
+- 크론 진입점은 `~/.hermes/scripts/sa_{collect,publish,purge,filter_update}.sh`이고 `deploy/hermes-scripts/`에 사본을 둔다. 둘을 함께 고친다.
 
 ## 수집 제외 규칙
 
@@ -60,6 +61,15 @@ Seeking Alpha 속보 메일을 수집해 한국어로 요약하고 대시보드(
 
 - **주가등락은 화이트리스트 방식**이다: 등락 문구(동사+N%) 앞은 회사명과 일반 낱말, 뒤는 `_PM_GENERIC`뿐이어야 제외한다. 재료 낱말을 금지하는 블랙리스트 방식은 고유 재료를 계속 놓치므로 되돌리지 않는다. 대장·업종 동반 등락(alongside·market·rises 등)도 재료가 없으면 제외하고(2026-12-18 사용자 지시), 'alongside FCC approval'·'alongside launch of'처럼 재료가 붙으면 남긴다.
 - **애널리스트 판정**: 제목을 `;`로 나눠 절마다 등급 문구를 찾는다. 등급 문구 **앞**이나 등급 없는 다른 절에 회사 고유 재료(`_AR_MATERIAL_RE`: 실적·가이던스·계약·인수·임상·FDA·출시 등)가 있으면 남기고, 등급 문구 **뒤**의 이유('on Marvell deal')는 리포트 근거라 제외한다. `upgrade/downgrade`·`Buy rating`은 증권사 이름(`_AR_BROKER_RE`)이 함께 있을 때만 인정한다 — 상품 업그레이드와 신용·ESG 등급은 남는다. 새 증권사 이름이 안 걸리면 `_AR_BROKER_RE`에 더한다. 등급 없이 견해만 전하는 기사는 범위 밖이다.
+
+### 주간 자동 갱신 (2026-12-23 사용자 지시)
+
+- 월 08:15 크론 `sa-filter-update`가 지난 7일 게시 제목과 어떤 규칙에도 안 걸린 휴지통 제목을 모델에 보여 규칙을 더하고, 결과를 텔레그램으로 알린다(바뀐 것이 없으면 조용하다). 모델은 설정 창 '수집 제외 판단'(순차 폴백).
+- 자동 규칙은 DB `app_settings.auto_filter_rules`에, 사람이 정한 규칙은 `collect_filters.py`에 둔다. 수집은 코드 규칙을 먼저 보고 자동 규칙을 본다. 둘 다 DB에 넣기 전이라 Grok 요청도 나가지 않는다.
+- 자동 적용은 **사용자가 직접 지운 유형**과 **이미 제외 중인 유형의 다른 표현**뿐이다. 새 유형은 '후보'로 알리고, 사용자가 정하면 `collect_filters.py`에 넣는다.
+- 배당 선언과 실적 발표는 자동 규칙이 막지 못한다(`PROTECTED_RE` — 배당 선언은 포트폴리오 배당 반영이 읽는다).
+- 규칙이 휴지통으로 옮긴 기사를 사용자가 복원하면 그 규칙은 바로 꺼진다. 자동 이동은 지난 7일 기사만이다.
+- 확인은 `venv/bin/python scripts/sa_filter_update.py --dry-run`(저장하지 않지만 모델은 부른다).
 
 ## 티커
 

@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
 from pathlib import Path
 import db
+import auto_filter
 import summary_config
 from quote_service import InvalidTickerError, add_to_portfolio, get_price_quote
 
@@ -180,8 +181,8 @@ def price_quote_add(payload: dict = Body(...)):
 
 
 # ── 요약 모델 설정(wm 설정 팝업 이식, 2026-09-26) ─────────────────────────────
-def _summary_config_payload() -> dict:
-    cfg = summary_config.load()
+def _summary_config_payload(key: str = summary_config.SETTINGS_KEY) -> dict:
+    cfg = summary_config.load(key)
     return {
         "config": cfg,
         "model_options": summary_config.selector_options(summary_config.model_options(cfg)),   # 화면용 공용 순서
@@ -201,6 +202,21 @@ def summary_config_post(payload: dict = Body(...)):
         raise HTTPException(status_code=400, detail=error)
     summary_config.save(payload)
     return {"ok": True, **_summary_config_payload()}
+
+
+# 수집 제외 판단 모델(2026-12-23 사용자 지시) — 주간 규칙 갱신(auto_filter)이 읽는다
+@app.get("/api/filter-config")
+def filter_config_get():
+    return {**_summary_config_payload(summary_config.FILTER_KEY), "auto": auto_filter.status()}
+
+
+@app.post("/api/filter-config")
+def filter_config_post(payload: dict = Body(...)):
+    error = summary_config.validate(payload, summary_config.load(summary_config.FILTER_KEY))
+    if error:
+        raise HTTPException(status_code=400, detail=error)
+    summary_config.save(payload, summary_config.FILTER_KEY)
+    return {"ok": True, **filter_config_get()}
 
 
 @app.get("/api/health")
