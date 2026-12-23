@@ -28,7 +28,7 @@ Stage 2 Publish
 | 구성 요소 | 실제 경로 | 책임 |
 |---|---|---|
 | 수집기 | `scripts/sa_collect.py` | 이메일 envelope/URL을 pending 행으로 적재 |
-| 수집 제외 규칙 | `collect_filters.py` | 제목만 보고 저가치 기사 제외 |
+| 수집 제외 규칙 | `collect_filters.py`, `auto_filter.py` | 제목만 보고 저가치 기사 제외(주가등락은 모델 판정까지) |
 | URL 추출 | `scripts/extract_sa_urls.py` | himalaya 출력과 SA click URL 해석 |
 | 발행기 | `scripts/sa_summarize_claude.py` | 파싱·요약·DB 발행 |
 | 요약 계약 | `summary_contract.py` | 지시문·응답 검증·제목 앞 티커 병합 |

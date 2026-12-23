@@ -9,7 +9,7 @@ Seeking Alpha 속보 메일을 수집해 한국어로 요약하고 대시보드(
 |---|---|
 | `scripts/sa_collect.py` | 수집 흐름: 메일 읽기 → pending 적재 → seen 처리 |
 | `collect_filters.py` | 수집 제외 규칙 전부(`is_*`, `excluded_reason`) |
-| `auto_filter.py`, `scripts/sa_filter_update.py` | 수집 제외 규칙 주간 자동 갱신(모델 제안 → 코드 검사 → 모델 판정) |
+| `auto_filter.py`, `scripts/sa_filter_update.py` | 모델이 하는 제외 판단: 수집 때의 주가등락 판정(`price_only`), 규칙 주간 자동 갱신(모델 제안 → 코드 검사 → 모델 판정) |
 | `scripts/extract_sa_urls.py` | himalaya 출력에서 기사 주소 추출 |
 | `scripts/sa_summarize_claude.py` | 발행 흐름: 원문 → 요약 → 검증 → DB 발행 |
 | `summary_contract.py` | 요약 계약: 지시문(`_PROMPT_TMPL`)·응답 검증(`validate`)·`_checked_summary` |
@@ -36,7 +36,7 @@ Seeking Alpha 속보 메일을 수집해 한국어로 요약하고 대시보드(
 
 ## 수집 제외 규칙
 
-메일 제목만 보고 판정한다(`collect_filters.excluded_reason`). 제외한 메일은 DB에 넣지 않고 읽음 처리만 한다.
+메일 제목만 보고 판정한다. 코드 규칙(`collect_filters.excluded_reason`) → 자동 규칙 → 모델의 주가등락 판정 순이다. 제외한 메일은 DB에 넣지 않고 읽음 처리만 한다.
 
 - **규칙을 넣거나 넓힐 때**: 게시 중인 기사 제목 전체에 먼저 돌려 새로 걸리는 제목을 눈으로 확인하고, 걸린 게시 기사는 DB 백업 뒤 휴지통으로 옮기는 것까지 한 번에 한다.
 - 일반 낱말 목록(`_PM_GENERIC` 등)을 늘릴 때도 같은 확인을 한다.
@@ -61,7 +61,8 @@ Seeking Alpha 속보 메일을 수집해 한국어로 요약하고 대시보드(
 | 방산소액 | 대형 방산업체(`_DEFENSE_PRIME_RE`)의 1억 달러 미만 군 계약·계약 변경(2026-12-23 사용자 승인) | 1억 달러 이상 금액이 하나라도 있는 제목, Rocket Lab·Viasat 같은 작은 업체 |
 | 애널리스트 | 등급 상·하향, 목표가 변경, 등급 유지, 지수·자산배분 전략 | 아래 참고 |
 
-- **주가등락은 화이트리스트 방식**이다: 등락 문구(동사+N%) 앞은 회사명과 일반 낱말, 뒤는 `_PM_GENERIC`뿐이어야 제외한다. 재료 낱말을 금지하는 블랙리스트 방식은 고유 재료를 계속 놓치므로 되돌리지 않는다. 대장·업종 동반 등락(alongside·market·rises 등)도 재료가 없으면 제외하고(2026-12-18 사용자 지시), 'alongside FCC approval'·'alongside launch of'처럼 재료가 붙으면 남긴다.
+- **주가등락은 모델이 뜻으로 가른다**(2026-12-24 사용자 지시 '근본적인 해결책'): 규칙을 통과한 새 제목을 수집 실행마다 한 번에 묶어 묻는다(`auto_filter.price_only`, 설정 창 '수집 제외 판단' 모델). 낱말 목록은 `now`·`past` 하나로도 새므로(14393) 새는 표현이 보여도 `_PM_GENERIC`에 낱말을 더하지 않고 지시문 `_PRICE_ONLY`의 기준을 고친다. 고칠 때는 `SimplePriceMoveTests`의 두 목록과 최근 게시 제목을 실제 모델에 돌려 확인한다. 배당 선언·실적(`PROTECTED_RE`)은 묻지 않고, 모델이 실패하면 그대로 수집하며, 막은 제목은 주간 보고에 전부 싣는다.
+- **코드의 주가등락 규칙(모델 앞의 무료 1차 거름)은 화이트리스트 방식**이다: 등락 문구(동사+N%) 앞은 회사명과 일반 낱말, 뒤는 `_PM_GENERIC`뿐이어야 제외한다. 재료 낱말을 금지하는 블랙리스트 방식은 고유 재료를 계속 놓치므로 되돌리지 않는다. 대장·업종 동반 등락(alongside·market·rises 등)도 재료가 없으면 제외하고(2026-12-18 사용자 지시), 'alongside FCC approval'·'alongside launch of'처럼 재료가 붙으면 남긴다.
 - **남기기로 한 유형**(2026-12-23): 개별 기업에 대한 증권사 의견(등급 변경 아님), 실적 발표 뒤 주가 반응, 금 시세. 시장 전망·전략가 발언은 제목이 제각각이라 코드 규칙을 두지 않고 주간 자동 갱신에 맡긴다.
 - **애널리스트 판정**: 제목을 `;`로 나눠 절마다 등급 문구를 찾는다. 등급 문구 **앞**이나 등급 없는 다른 절에 회사 고유 재료(`_AR_MATERIAL_RE`: 실적·가이던스·계약·인수·임상·FDA·출시 등)가 있으면 남기고, 등급 문구 **뒤**의 이유('on Marvell deal')는 리포트 근거라 제외한다. `upgrade/downgrade`·`Buy rating`은 증권사 이름(`_AR_BROKER_RE`)이 함께 있을 때만 인정한다 — 상품 업그레이드와 신용·ESG 등급은 남는다. 새 증권사 이름이 안 걸리면 `_AR_BROKER_RE`에 더한다. 등급 없이 견해만 전하는 기사는 범위 밖이다.
 
