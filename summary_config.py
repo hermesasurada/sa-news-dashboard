@@ -27,7 +27,8 @@ except Exception:  # noqa: BLE001 — 카탈로그는 부가 정보, 없어도 �
 import db
 
 SETTINGS_KEY = "summary_config"
-FILTER_KEY = "filter_config"      # 수집 제외 판단 모델(2026-12-23 사용자 지시, auto_filter) — 칸 순서대로 폴백
+FILTER_KEY = "filter_config"      # 제외 규칙 주간 갱신 모델(2026-12-23 사용자 지시, auto_filter.update) — 칸 순서대로 폴백
+JUDGE_KEY = "judge_config"        # 수집 필터링 모델(2026-12-24 사용자 지시, auto_filter.price_only) — 칸 순서대로 폴백
 PROVIDERS = ("claude", "codex", "grok", "gemini")   # gemini = API 키(2026-11-16 사용자 지시)
 MODEL_KEYS = {"claude": "claude_model", "codex": "codex_model", "grok": "grok_model", "gemini": "gemini_model"}
 # 요약 슬롯(2026-10-12 사용자 지시, wm·yt와 같은 방식): 칸마다 모델+추론, 1~5칸.
@@ -35,7 +36,8 @@ MODEL_KEYS = {"claude": "claude_model", "codex": "codex_model", "grok": "grok_mo
 MIN_SLOTS, MAX_SLOTS = 1, 5
 DEFAULT_SLOTS = [{"model": "grok-4.7", "effort": "default"}]
 _KEY_DEFAULTS = {SETTINGS_KEY: DEFAULT_SLOTS,
-                 FILTER_KEY: [{"model": "claude-opus-5-6", "effort": "default"}, {"model": "gpt-6.2-sol", "effort": "default"}]}
+                 **{key: [{"model": "claude-opus-5-6", "effort": "default"}, {"model": "gpt-6.2-sol", "effort": "default"}]
+                    for key in (FILTER_KEY, JUDGE_KEY)}}
 _FAMILY_DEFAULTS = {"claude": "claude-opus-5-5", "codex": "gpt-6-sol", "grok": "grok-4.7",
                     "gemini": "gemini-4-hydrogen"}
 FALLBACK_LEVELS = ("default", "low", "medium", "high")

@@ -11,7 +11,7 @@
 남길 기사가 섞이면 한 번만 좁힌다 → 통과한 규칙만 저장하고 지난 7일의 해당 기사를 휴지통으로 옮긴다.
 사용자가 지운 유형과 이미 제외 중인 유형만 적용하고, 새 유형은 '후보'로 알리기만 한다.
 규칙이 옮긴 기사를 사용자가 복원하면 그 규칙은 바로 꺼진다(`active_rules`).
-모델은 설정 창 '수집 제외 판단'(`summary_config.FILTER_KEY`)의 칸을 위에서부터 쓴다.
+모델은 설정 창 '수집 필터링'(판정, `summary_config.JUDGE_KEY`)과 '제외 규칙 갱신'(주간, `FILTER_KEY`)의 칸을 위에서부터 쓴다.
 """
 from __future__ import annotations
 
@@ -197,9 +197,10 @@ def status() -> dict:
     try:
         with db.get_conn() as conn:
             state = _read(conn)
-            return {"rules": sum(1 for r in state["rules"] if not _restored(conn, r)), "last_run": state["last_run"]}
+            return {"rules": sum(1 for r in state["rules"] if not _restored(conn, r)), "last_run": state["last_run"],
+                    "blocked": state["price_only"]["blocked"]}
     except Exception:  # noqa: BLE001
-        return {"rules": 0, "last_run": None}
+        return {"rules": 0, "last_run": None, "blocked": 0}
 
 
 # ── 검사 ─────────────────────────────────────────────────────────────────
@@ -253,12 +254,13 @@ def check_rule(rule: dict, published: dict[int, str], week: set[int], trash: dic
 
 
 # ── 모델 ─────────────────────────────────────────────────────────────────
-def ask(prompt: str, title: str, valid, timeout: int = CALL_TIMEOUT) -> tuple[dict, str]:
+def ask(prompt: str, title: str, valid, timeout: int = CALL_TIMEOUT,
+        key: str = summary_config.FILTER_KEY) -> tuple[dict, str]:
     """설정 칸을 위에서부터 불러 valid(JSON)이 참인 첫 답을 쓴다. 전부 실패하면 RuntimeError."""
     callers = {"claude": sa_llm.call_claude, "codex": sa_llm.call_codex,
                "grok": sa_llm.call_grok, "gemini": sa_llm.call_gemini}
     tried = []
-    for slot in summary_config.load(summary_config.FILTER_KEY)["slots"]:
+    for slot in summary_config.load(key)["slots"]:
         text, model = callers[summary_config.family(slot["model"])](
             prompt, timeout, title=title, model=slot["model"], reasoning=slot["effort"], purpose="filter")
         data = sa_llm.extract_json(text) if text else None
@@ -290,7 +292,7 @@ def price_only(titles: list[str]) -> set[str]:
         return set()
     try:
         data, _ = ask(_PRICE_ONLY.format(titles=_lines(ask_for)), f"주가등락 판정 {len(ask_for)}건",
-                      lambda d: isinstance(d.get("drop"), list), JUDGE_TIMEOUT)
+                      lambda d: isinstance(d.get("drop"), list), JUDGE_TIMEOUT, summary_config.JUDGE_KEY)
         return {ask_for[i] for i in _ints(data["drop"]) if i in ask_for}
     except Exception as e:  # noqa: BLE001
         print(f"주가등락 판정 실패(그대로 수집): {e}", file=sys.stderr)

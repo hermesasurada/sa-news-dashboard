@@ -69,7 +69,7 @@
   </div>
 </div>
 
-<!-- 설정 — 요약 모델·수집 제외 판단 모델(공통 렌더러 model-selector.js, wm·yt와 같은 파일)과 요약 본문 글꼴.
+<!-- 설정 — 요약·수집 필터링·제외 규칙 갱신 모델(공통 렌더러 model-selector.js, wm·yt와 같은 파일)과 요약 본문 글꼴.
      글꼴 선택은 2026-09-30 사용자 지시로 별도 버튼·모달에서 이 창으로 옮겼다(wm과 같은 구성). -->
 <div id="model-modal" class="modal-overlay" onclick="if(event.target===this)closeModelConfig()">
   <div class="modal-box">
@@ -79,6 +79,7 @@
     </div>
     <div class="mc-body">
       <div id="model-selector"></div>
+      <div id="judge-selector" class="mc-section"></div>
       <div id="filter-selector" class="mc-section"></div>
       <section class="mc-font">
         <div class="mc-font-head"><strong>요약 본문 글자 크기</strong><span>이 기기에 저장</span></div>

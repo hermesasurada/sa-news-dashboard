@@ -60,7 +60,7 @@ function renderSizeSeg() {
 const MC_LIMITS = { min: 1, max: 5 };
 
 /*
- * 모델 슬롯 구역 하나(요약, 수집 제외 판단). 바꾸면 바로 저장한다. 저장은 한 줄로 세워 차례로 보내고,
+ * 모델 슬롯 구역 하나(요약, 수집 필터링, 제외 규칙 갱신). 바꾸면 바로 저장한다. 저장은 한 줄로 세워 차례로 보내고,
  * 뒤에 더 새 변경이 줄 서 있으면 앞 요청의 응답으로 화면을 덮지 않는다(연달아 바꾸면 늦게 온 옛 응답이
  * 화면을 되돌리던 문제, Astra 검토 2026-09-26). 실패하면 서버가 마지막으로 확인한 상태로 되돌린다.
  */
@@ -155,8 +155,13 @@ const summaryModels = makeModelSection({
   rootId: 'model-selector', url: '/api/summary-config', title: '요약', tag: '라운드로빈',
   hint: () => '기사마다 시작 슬롯이 돌아가며 요약하고, 실패하면 나머지 모델이 받는다. 같은 모델을 여러 칸에 두면 그만큼 자주 먼저 쓰인다.',
 });
+const judgeModels = makeModelSection({
+  rootId: 'judge-selector', url: '/api/judge-config', title: '수집 필터링', tag: '순차 폴백',
+  hint: d => '수집할 때마다 새 제목을 보고 회사 소식 없이 주가 등락만 전하는 기사를 뺀다. 첫 슬롯이 맡고, 실패하면 다음 슬롯이 받는다. '
+    + `전부 실패하면 그대로 수집한다. 지난 주간 보고 뒤 ${d.auto.blocked}건 제외`,
+});
 const filterModels = makeModelSection({
-  rootId: 'filter-selector', url: '/api/filter-config', title: '수집 제외 판단', tag: '순차 폴백',
+  rootId: 'filter-selector', url: '/api/filter-config', title: '제외 규칙 갱신', tag: '순차 폴백',
   hint: d => '매주 월요일 지난 기사와 휴지통을 보고 제외 규칙을 갱신한다. 첫 슬롯이 맡고, 실패하면 다음 슬롯이 받는다. '
     + `자동 규칙 ${d.auto.rules}개` + (d.auto.last_run ? ` · 마지막 갱신 ${d.auto.last_run.slice(5, 10)}` : ''),
 });
@@ -167,6 +172,7 @@ function openModelConfig() {
   renderSizeSeg();
   document.getElementById('model-modal').classList.add('show');
   summaryModels.open();
+  judgeModels.open();
   filterModels.open();
 }
 function closeModelConfig() {

@@ -204,19 +204,37 @@ def summary_config_post(payload: dict = Body(...)):
     return {"ok": True, **_summary_config_payload()}
 
 
-# 수집 제외 판단 모델(2026-12-23 사용자 지시) — 주간 규칙 갱신(auto_filter)이 읽는다
+# 수집 제외 모델 두 가지(auto_filter): 수집 필터링(2026-12-24)과 제외 규칙 주간 갱신(2026-12-23)
+def _exclude_config_get(key: str) -> dict:
+    return {**_summary_config_payload(key), "auto": auto_filter.status()}
+
+
+def _exclude_config_post(key: str, payload: dict) -> dict:
+    error = summary_config.validate(payload, summary_config.load(key))
+    if error:
+        raise HTTPException(status_code=400, detail=error)
+    summary_config.save(payload, key)
+    return {"ok": True, **_exclude_config_get(key)}
+
+
+@app.get("/api/judge-config")
+def judge_config_get():
+    return _exclude_config_get(summary_config.JUDGE_KEY)
+
+
+@app.post("/api/judge-config")
+def judge_config_post(payload: dict = Body(...)):
+    return _exclude_config_post(summary_config.JUDGE_KEY, payload)
+
+
 @app.get("/api/filter-config")
 def filter_config_get():
-    return {**_summary_config_payload(summary_config.FILTER_KEY), "auto": auto_filter.status()}
+    return _exclude_config_get(summary_config.FILTER_KEY)
 
 
 @app.post("/api/filter-config")
 def filter_config_post(payload: dict = Body(...)):
-    error = summary_config.validate(payload, summary_config.load(summary_config.FILTER_KEY))
-    if error:
-        raise HTTPException(status_code=400, detail=error)
-    summary_config.save(payload, summary_config.FILTER_KEY)
-    return {"ok": True, **filter_config_get()}
+    return _exclude_config_post(summary_config.FILTER_KEY, payload)
 
 
 @app.get("/api/health")

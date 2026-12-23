@@ -133,7 +133,8 @@ class AutoFilterTests(unittest.TestCase):
         items = [{"email_id": str(n), "title": t, "article_url": f"https://x/{n}"} for n, t in enumerate(titles, 901)]
         prompts = []
 
-        def fake(prompt, title, valid, timeout):
+        def fake(prompt, title, valid, timeout, key):
+            self.assertEqual(key, sc.JUDGE_KEY)
             prompts.append(prompt)
             return {"drop": [1, 7, "x"]}, "m"                      # 목록에 없는 번호는 버린다
         with mock.patch.object(sa_collect, "run_extract", return_value=["x"]), \
@@ -166,6 +167,13 @@ class AutoFilterTests(unittest.TestCase):
         self.assertEqual((data, model), ({"rules": []}, "gpt-b"))
         self.assertEqual(first.call_args.kwargs["purpose"], "filter")
         second.assert_called_once()
+
+    def test_collection_filter_uses_its_own_model_setting(self):
+        sc.save({"slots": [{"model": "claude-week", "effort": "default"}]}, sc.FILTER_KEY)
+        sc.save({"slots": [{"model": "claude-judge", "effort": "low"}]}, sc.JUDGE_KEY)
+        with mock.patch.object(af.sa_llm, "call_claude", return_value=('{"drop": [1]}', "m")) as call:
+            self.assertEqual(af.price_only(["Dell retreats 7%"]), {"Dell retreats 7%"})
+        self.assertEqual((call.call_args.kwargs["model"], call.call_args.kwargs["reasoning"]), ("claude-judge", "low"))
 
 
 if __name__ == "__main__":
