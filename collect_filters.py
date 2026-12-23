@@ -49,7 +49,12 @@ _EARNINGS_PREVIEW_RE = re.compile(
     r'|post-earnings\s+swing'
     r'|what\s+will\b[^?]{0,60}\bearnings\s+call'
     r'|what\s+to\s+expect\b[^?]{0,60}\bearnings'
-    r'|earnings\s+approach',
+    r'|earnings\s+approach'
+    # 2026-12-23 새던 표현: 'Nike Q2 preview: …', 'Ciena Q4 likely strong …', 'faces next big test with Q4 earnings', 옵션 예상 변동폭
+    r'|\bQ[1-4]\s+preview\b'
+    r'|\bQ[1-4]\s+likely\b'
+    r'|\bnext\s+(?:big\s+)?test\s+with\b[^;]{0,30}\bearnings'
+    r'|\boptions\s+price\s+in\b[^;]{0,40}\bearnings',
     re.I,
 )
 
@@ -73,6 +78,9 @@ _FUND_HOLDINGS_RE = re.compile(
     rf'.{{0,120}}\b(?:exits?|adds?|buys?|sells?|trims?|positions?|holdings?|stakes?)\b'
     rf'|{_FUND_ENTITY}\b.{{0,80}}\b(?:returned|gained|posts?|returns?)\b.{{0,40}}\d+(?:\.\d+)?%'
     rf'|{_FUND_ENTITY}\b.{{0,60}}\bQ[1-4]\s+(?:moves|commentary|letter|update)\b'
+    # 2026-12-23: Ark 주간 매매 모음, 펀드 이름 + 편입 종목 티커만 있는 제목('Baron Opportunity Fund adds BE')
+    r"|\bCathie\s+Wood['’]s\b.{0,20}\bweekly\s+(?:update|recap)\b"
+    r'|\bFund\s+(?:adds|exits)\s+[A-Z]{1,5}$'
 )
 
 
@@ -96,7 +104,8 @@ _COVERAGE_INIT_RE = re.compile(
     r'|\binitiated\s+(?:at|with|by)\b'
     r'|\binitiated\s+(?:Overweight|Underweight|Buy|Sell|Hold|Neutral|Outperform'
     r'|Underperform|Equal[-\s]?Weight|Market\s+Perform)\b'
-    r'|\banalyst\s+initiations?\b',
+    r'|\banalyst\s+initiations?\b'
+    r'|\bstarts\s+[^;]{1,40}?\bat\s+(?:Overweight|Underweight|Buy|Sell|Hold|Neutral|Outperform|Underperform|Equal[-\s]?Weight)\b',
     re.I,
 )
 
@@ -132,7 +141,9 @@ _ROUNDUP_BODY_RE = re.compile(
     r"^Notable\s+\w+\s+headlines\s+for\s+the\s+week\b"
     r"|^Catalyst\s+[Ww]atch\s*:"
     # 'N stocks to watch on Wednesday: F, SNOW …'·'Stocks to watch after hours: …' — 장 전·장 후 관심 종목 모음(2026-12-03 sa 12992)
-    r"|^(?:\d+|two|three|four|five|six|seven|eight|nine|ten)?\s*stocks\s+to\s+watch\b",
+    r"|^(?:\d+|two|three|four|five|six|seven|eight|nine|ten)?\s*stocks\s+to\s+watch\b"
+    # 2026-12-23 새던 정기 모음
+    r"|^\d+\s+things\s+to\s+watch\b|^AM\s+Markets\s*:|^Dividend\s+Roundup\s*:|^Global\s+top\s+stories\b",
     re.I,
 )
 _ROUNDUP_ANY_RE = re.compile(
@@ -140,7 +151,8 @@ _ROUNDUP_ANY_RE = re.compile(
     r"|\bKey deals this week\b"
     r"|At a glance:\s*stocks gapping"
     r"|Big movers after the closing bell"
-    r"|Midday Need to Know",
+    r"|Midday (?:Markets )?Need to Know"
+    r"|week['’]s\s+financials\s+wrap",
     re.I,
 )
 
@@ -163,6 +175,8 @@ def is_roundup_news(subject: str) -> bool:
 
 
 _STREAK_NAMED_RE = re.compile(r'\b(?:losing|winning)\s+streak\b', re.I)
+# 'Citigroup extends decline for seventh straight session'(2026-12-23)
+_STREAK_NTH_RE = re.compile(r'\bfor\s+(?:an?\s+)?\w+\s+(?:straight|consecutive)\s+(?:session|day|week)\b', re.I)
 _STREAK_SPAN_RE = re.compile(
     r'\b(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|multi)'
     r'[\s-](?:session|day|week)s?\b',
@@ -187,7 +201,7 @@ def is_price_streak_news(subject: str) -> bool:
     기간 단위를 session/day/week으로 한정해 배당성장('57-year growth streak')과
     등급·흥행 관련('Strong Buy streak', 'box office hot streak')은 걸리지 않는다."""
     s = subject or ''
-    if _STREAK_NAMED_RE.search(s):
+    if _STREAK_NAMED_RE.search(s) or _STREAK_NTH_RE.search(s):
         return True
     return bool(_STREAK_SPAN_RE.search(s) and _STREAK_MOVE_RE.search(s))
 
@@ -207,6 +221,7 @@ _SCREEN_RES = (
     re.compile(r"\bquant[- ]rated\b|\bQuant\s+(?:signals?|ratings?|grades?)\b.*\bstocks\b"
                r"|\bstocks\b.*\bQuant\s+(?:signals?|ratings?)\b", re.I),
     re.compile(r"\bstocks\s+under\s+\$\d+", re.I),
+    re.compile(r"\bscreen\s+of\b.*\b(?:candidates|stocks|names)\b|\bamong\s+top\s+\d+\s+in\b.*\bscreen\b", re.I),
     # 그 밖의 퀀트 요인 등급 목록(2026-10-09 사용자 지시, 기사 8951 'Top industrials stocks with A+ EPS
     # revision grades'): EPS 수정·성장·밸류에이션·수익성·배당 등급으로 여러 종목을 줄 세운 것.
     # 단일 종목('Apple's growth grade slips')은 남기도록 복수 종목 표현이 함께 있을 때만.
@@ -248,7 +263,7 @@ def is_indicator_screen(subject: str) -> bool:
 _PICK_N = r"(?:\d{1,3}|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|dozen)"
 _PICK_LIST_RE = re.compile(
     rf"\b(?:flags|names|picks|lists|highlights|unveils)\s+{_PICK_N}\s+(?:new\s+)?(?:Buys|Buy-rated|top picks|stock picks)\b"
-    r"|\bBuy\s+list\b"
+    r"|\bBuy\s+list\b|\bupgraded\s+stock\s+picks\b"
     r"|\b(?:best\s+ideas|top\s+picks|conviction|franchise\s+picks|focus)'?\s+(?:list|roster)\b"
     r"|\blead\s+(?:new\s+)?top\s+picks\s+at\b"
     r"|^(?!.*\b(?:upgrad|downgrad|initiat))[^:]*:?\s*\w[\w&.\-]*'s\s+top\s+picks\b",
@@ -264,7 +279,10 @@ _PICK_ROUNDUP_RE = re.compile(
     r"\btop\s+(?:[\w&-]+\s+){0,2}picks\b"
     r"|\btop\s+(?:[\w&-]+\s+){1,2}stocks\s+for\s+20\d\d\b"
     r"|\blist\s+of\s+(?:\d+\s+)?top\s+(?:[\w&-]+\s+){0,2}stocks?\b"
-    r"|\bfavorite\s+stocks\s+for\s+20\d\d\b|\bFranchise\s+Picks\b)",
+    r"|\bfavorite\s+stocks\s+for\s+20\d\d\b|\bFranchise\s+Picks\b"
+    r"|\bbest\s+ideas\s+for\s+20\d\d\b|\bshort\s+idea\s+at\b"
+    r"|\bamong\s+['‘’\"]?top\s+pick['‘’\"]?\s+(?!in\b|at\b)\w+"
+    r"|\b(?:calls|picks)\s+out\b.*\bwinners\s+and\s+losers\b)",
     re.I,
 )
 
@@ -414,7 +432,7 @@ _QUANT_RATING_RE = re.compile(
     # 종목을 고르거나 줄 세운 기사 전부 — 퀀트 상·하향 목록, Strong Buy/Sell 유지 목록, 섹터별 저평가·밸류에이션·
     # 성장 등급 상위(top-rated·highest-rated) 목록, EPS 수정 순위. 'Burry … prefers undervalued stocks'처럼
     # 저평가가 목록 이름이 아닌 기사는 남긴다(undervalued는 제목 앞머리·숫자·tops/leads 뒤일 때만).
-    r"|\bSA\s+Quant\b|\bquant\s+(?:upgrades?|downgrades?|movers|leaders|laggards)\b|^(?:[\w&-]+\s+){1,4}quant\s*:"
+    r"|\b(?:SA|Seeking\s+Alpha)\s+Quant\b|\bquant\s+(?:upgrades?|downgrades?|movers|leaders|laggards)\b|^(?:[\w&-]+\s+){1,4}quant\s*:"
     r"|\b(?:sustain|sustains|held|hold|holds|keep|keeps|maintain|maintains|months-long|weeks-long)\s+Strong\s+(?:Buy|Sell)\s+ratings?\b"
     r"|\bstocks\s+(?:flashing|with)\s+(?:Strong\s+)?(?:Buy|Sell|Hold)\s+ratings?\b|\bstay\s+on\s+(?:Strong\s+)?(?:Buy|Sell|Hold)\s+rating\b"
     r"|(?:^(?:[A-Z0-9.]{1,10}:\s*)?|\b(?:tops?|leads?|ten|five|three|\d+)\s+)undervalued\s+(?:[\w&-]+\s+){0,3}stocks\b"
@@ -463,7 +481,9 @@ _AR_ACTION_RE = re.compile(
     r"|\bassigned\s+(?:an?\s+)?" + _AR_RATING + r"\s+rating\b"
     r"|\b(?:on|amid|after)\s+(?:an?\s+)?(?:rare\s+)?(?:upgrade|downgrade)s?\b"
     r"|\brating\s+(?:cut|upgrade|downgrade|changes)\b"
-    r"|\banalyst\s+upgrades?\s*/\s*downgrades?\b")
+    r"|\banalyst\s+upgrades?\s*/\s*downgrades?\b"
+    # 2026-12-23: '… all cut at Wells Fargo as', '… cut at Morgan Stanley', 'earns an upgrade'
+    r"|\b(?:all\s+)?(?:cut|raised)\s+at\s+(?=[A-Z])|\bearns\s+an\s+upgrade\b")
 # 등급 이름+rating(s), 등급 유지·변경 동사, upgrade/downgrade 낱말은 증권사·애널리스트가 함께 있을 때만.
 _AR_WITH_BROKER_RE = re.compile(
     r"\b(?:" + _AR_RATING + r"|bull(?:ish)?|bear(?:ish)?|Top\s+Pick|high)['’]?\s+(?:equivalent\s+)?ratings?\b"
@@ -504,6 +524,47 @@ def is_analyst_rating_news(subject: str) -> bool:
     return found
 
 
+# 증시 시황(2026-12-23 사용자 승인): 지수·시장 이름이 주어이고 등락이 서술어인 기사. 거래소 운영사 Nasdaq(NDAQ)의
+# 기업 소식('Nasdaq ties up with BNY')과 화학회사 Dow(DOW)의 소식은 남긴다 — 그 태그가 붙으면 판정하지 않고,
+# 'opens·adds·extends·gains'처럼 회사 행위로도 쓰는 동사는 등락 표현이 뒤따를 때만 본다.
+_MARKET_RECAP_RE = re.compile(
+    r"^(?!(?:NDAQ|DOW):)(?!(?:Nasdaq|Dow)\s.*\b(?:Q[1-4]|guidance|dividend)\b)(?:[A-Z.]+:\s*)?"
+    r"(?:Nasdaq(?:[- ]100)?|Dow(?:\s+Jones)?|S&P\s*500|Wall\s+Street(?:\s+futures)?|U\.S\.\s+(?:stocks|equities)"
+    r"|(?:Stock\s+index|Nasdaq)\s+futures|Europe(?:an)?(?:['’]s\s+STOXX|\s+(?:indexes|markets))|Taiwan\s+stocks),?\s+"
+    r"(?:Dow\s+and\s+S&P\s+500\s+|Nasdaq\s+)?"
+    r"(?:(?:adds?|extends?|opens?|gains?|closes?)\s+(?:[~+-]?\d|nearly|more\s+than|over|to\s+gains|losses|gains|its\s+(?:slide|rally)"
+    r"|ground|higher|lower|mixed|flat|little|in\s+the\s+(?:red|green)|on\s+top|as\b|for\b|after\b|ahead\b)"
+    r"|ends?|slides?|slips?|jumps?|rises?|falls?|drops?|advances?|registers|(?:is\s+|are\s+)?mixed"
+    r"|turns\s+red|pushed|finish|tumbles?|slump|reverse|plunges|bleeds|on\s+track|rebounds?|rallies|climbs?"
+    r"|declines?|nearly|tanks|sinks?|retreats?|struggles?)(?!\w)", re.I)
+
+
+def is_market_recap(subject: str) -> bool:
+    """지수·시장 전체의 장중·마감·주간 등락을 전하는 시황 기사인가 → 수집 제외."""
+    return bool(_MARKET_RECAP_RE.search(subject or ""))
+
+
+# 대형 방산업체의 1억 달러 미만 정부 계약(2026-12-23 사용자 승인): 매출에 견줘 작은 수주·계약 변경 공시.
+# 작은 회사(Rocket Lab·Viasat·Redwire 등)에는 같은 금액도 큰 소식이라 업체를 한정하고, 1억 달러 이상 금액이
+# 하나라도 있으면 남긴다.
+_DEFENSE_PRIME_RE = re.compile(
+    r"\b(?:Lockheed\s+Martin|Boeing|Northrop\s+Grumman|General\s+Dynamics|RTX|Raytheon|L3Harris|Huntington\s+Ingalls|HII"
+    r"|GE\s+Aerospace|General\s+Electric|Honeywell|Leidos|BAE\s+Systems)\b", re.I)
+_DEFENSE_AWARD_RE = re.compile(
+    r"\b(?:contracts?|modifications?|orders?|awards?|awarded|deal)\b", re.I)
+_DEFENSE_BUYER_RE = re.compile(
+    r"\b(?:Navy|Army|Air\s+Force|Space\s+Force|Missile\s+Defense|Pentagon|DOD|Marine\s+Corps|F-\d+|B-\d+)\b", re.I)
+_USD_RE = re.compile(r"\$(\d+(?:,\d{3})*(?:\.\d+)?)\s*(M|B|million|billion)\b", re.I)
+
+
+def is_small_defense_contract(subject: str) -> bool:
+    """대형 방산업체가 따낸 1억 달러 미만 군 계약 공시인가 → 수집 제외."""
+    s = subject or ""
+    amounts = [float(n.replace(",", "")) * (1000 if u[0] in "bB" else 1) for n, u in _USD_RE.findall(s)]
+    return (bool(amounts) and max(amounts) < 100 and bool(_DEFENSE_PRIME_RE.search(s))
+            and bool(_DEFENSE_AWARD_RE.search(s)) and bool(_DEFENSE_BUYER_RE.search(s)))
+
+
 def excluded_reason(subject: str, ticker: str) -> str | None:
     """수집 제외 대상이면 사유 라벨, 아니면 None."""
     if is_preferred_dividend(subject, ticker):
@@ -532,6 +593,10 @@ def excluded_reason(subject: str, ticker: str) -> str | None:
         return '섹터순위'
     if is_simple_price_move(subject):
         return '주가등락'
+    if is_market_recap(subject):
+        return '증시시황'
+    if is_small_defense_contract(subject):
+        return '방산소액'
     if is_quant_rating_news(subject):
         return '퀀트등급'
     if is_analyst_rating_news(subject):

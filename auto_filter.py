@@ -36,9 +36,9 @@ MATCH_SECONDS = 5          # 전체 제목에 돌리는 시간 상한 — 역추
 CALL_TIMEOUT = 600
 RECENT_KEEP = 20           # 규칙마다 최근에 막은 제목 보관 수
 
-# 어떤 자동 규칙도 걸면 안 되는 기사: 배당 선언(포트폴리오 배당 반영이 읽는다)과 실적 발표.
+# 어떤 자동 규칙도 걸면 안 되는 기사: 배당 선언·인상(포트폴리오 배당 반영이 읽는다)과 실적 발표.
 PROTECTED_RE = re.compile(
-    r"\bdeclares\b.*\b(?:dividend|distribution)\b|\bEPS\s+of\b|\b(?:beats?|misses)\s+by\b|\bQ[1-4]\s+(?:results|revenue|earnings)\b", re.I)
+    r"\b(?:declares|announces|raises|hikes|boosts|increases|lifts|ups|bumps|doubles|triples)\b.*\b(?:dividend|distribution)\b|\bEPS\s+of\b|\b(?:beats?|misses)\s+by\b|\bQ[1-4]\s+(?:results|revenue|earnings)\b", re.I)
 
 TYPES = {
     "우선주배당": "우선주 배당 공시",
@@ -55,6 +55,8 @@ TYPES = {
     "월간순위": "한 달 등락률 상위 종목 순위",
     "주가등락": "회사 고유 재료 없이 등락폭만 전하는 기사(규제·계약·실적·등급 같은 이유가 있으면 남긴다)",
     "퀀트등급": "SA 퀀트 등급·순위",
+    "증시시황": "지수·시장 전체의 장중·마감·주간 등락(개별 기업 소식은 남긴다)",
+    "방산소액": "대형 방산업체의 1억 달러 미만 군 계약",
     "애널리스트": "증권사 등급·목표가 변경만 전하는 기사",
 }
 

@@ -578,6 +578,52 @@ class YearEndListTests(unittest.TestCase):
         ):
             self.assertEqual(collect_filters.excluded_reason(subject, "NONE"), reason, msg=subject)
 
+    def test_market_recap_and_small_defense_contracts_excluded(self):
+        for subject, reason in (
+            ("COIN: Wall Street ends in the green as the holiday-shortened week begins", "증시시황"),
+            ("AMD: Nasdaq rises 3% as U.S. stocks fight to sustain a December rally", "증시시황"),
+            ("ASML: European markets mixed ahead of ECB's policy decision", "증시시황"),
+            ("AMZN: Wall Street opens higher as enthusiasm brews before Fed's decision", "증시시황"),
+            ("APP: Nasdaq adds 5.5% this week as Wall Street ends in the green", "증시시황"),
+            ("GE Aerospace secures $9.54M Navy engineering order under propulsion component program", "방산소액"),
+            ("LMT: Lockheed Martin and its Aeronautics division secure ~$57M in U.S. Navy and Air Force contracts", "방산소액"),
+        ):
+            self.assertEqual(collect_filters.excluded_reason(subject, "NONE"), reason, msg=subject)
+        for subject in (
+            "NDAQ: Nasdaq ties up with BNY, Kraken to launch 23/7 digital trading venue - report",
+            "Nasdaq opens new headquarters in Dallas",
+            "Nasdaq gains SEC approval for round-the-clock trading",
+            "Nasdaq extends trading hours to 23 hours a day",
+            "DOW: Dow falls on weak pricing",
+            "Dow slides after Q3 results, guidance miss",
+            "LMT: Lockheed Martin wins $276.3M F-35 modification, and $31.8M GPS IIIF antenna award",
+            "RKLB: Rocket Lab secures $90M U.S. Space Force contract for GEO satellites",
+            "BA: Boeing books 777-9 order from Vietnam\u2019s Sun PhuQuoc airways",
+            "LHX: L3Harris secures $6B U.S. Army FMS contract extension",
+        ):
+            self.assertIsNone(collect_filters.excluded_reason(subject, "NONE"), msg=subject)
+
+    def test_leaked_wordings_of_existing_types(self):
+        for subject, reason in (
+            ("GS: Largecap banks, Robinhood lead gainers: week's financials wrap", "라운드업"),
+            ("GOOGL: AM Markets: Nadella flags AI risks, Paul sells bitcoin, and more", "라운드업"),
+            ("Midday Markets Need to Know: Netflix wins FIFA rights, and more", "라운드업"),
+            ("NKE: Nike Q2 preview: What to expect", "실적프리뷰"),
+            ("ARKG: Cathie Wood's Ark Invest weekly update: loads up Absci, cuts Nvidia stake", "펀드공시"),
+            ("Evercore starts GE Aerospace at Outperform, sees engine services powering growth", "커버리지개시"),
+            ("AppLovin, Duolingo, and Roblox among JPMorgan's upgraded stock picks", "추천목록"),
+            ("ADI: Analog Devices among TD Cowen's best ideas for 2027", "추천목록"),
+            ("AA: Freeport, Southern Copper, Alcoa all cut at Wells Fargo as 'days of lean commodity supply over'", "애널리스트"),
+            ("Citigroup extends decline for seventh straight session", "주가연속"),
+        ):
+            self.assertEqual(collect_filters.excluded_reason(subject, "NONE"), reason, msg=subject)
+        for subject in (
+            "Oracle Q2 non-GAAP EPS of $2.04 beats by $0.15, revenue of $22.09B beats by $770M",
+            "Costco raised at least $5B at auction",
+            "MU: Micron likely to beat estimates amid strong contract pricing, Wedbush says",
+        ):
+            self.assertIsNone(collect_filters.excluded_reason(subject, "NONE"), msg=subject)
+
     def test_single_company_and_theme_news_kept(self):
         for subject in (
             "Playing defense: British American Tobacco is one of JPMorgan's top picks",

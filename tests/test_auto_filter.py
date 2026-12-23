@@ -114,6 +114,7 @@ class AutoFilterTests(unittest.TestCase):
     def test_protected_titles_never_match(self):
         rules = [{"id": "x", "label": "x", "rx": af.re.compile(".")}]
         self.assertIsNone(af.match("MU: Micron declares $0.15 dividend", rules))
+        self.assertIsNone(af.match("Eli Lilly raises quarterly dividend by 15% to  $1.99/share", rules))
         self.assertIsNone(af.match("NKE: Nike GAAP EPS of $0.37 in-line, revenue of $11B misses by $100M", rules))
 
     def test_broken_storage_does_not_stop_collection(self):
